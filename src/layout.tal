@@ -15,9 +15,10 @@
 @lay/wlo $2 @lay/whi $2
 @lay/clo $2 @lay/chi $2
 @lay/bol $1 @lay/lastblank $1 @lay/stop $1
-@lay/fence $1 @lay/dn $1
+@lay/fence $1 @lay/dn $1 @lay/sx $1 @lay/rs $1
 @lay/paint $2
 @lay/l1 $2 @lay/l2 $2
+@lay/s1 $2 @lay/s2 $2
 @lay/buf-b $1 @lay/buf-st $1
 @lay/n $2 ( the page counter scratch )
 @lay-word $60 @lay-wstyle $60
@@ -80,6 +81,68 @@
 	;lay/l1 LDA2 ;lay/l2 LDA2 doc-peek
 	EQU
 	JMP2r
+
+( c^ -- f^ : does the lookahead line consist of a run of c with
+  optional trailing spaces ? mutates l1/l2; requires at least one run
+  byte so list markers and ordinary dashes never qualify )
+@lay-run ( c^ -- f^ )
+	;lay/rs STA
+	#00 ;lay/dn STA
+	&r-next
+		;lay/rs LDA lay-peek-at ?&r-count
+		( the run ended: a space, newline or end decides )
+		#20 lay-peek-at ?&r-space
+		#0a lay-peek-at ?&r-done
+		#00 lay-peek-at ?&r-done
+		#00
+		JMP2r
+	&r-count
+		;lay/dn LDA INC ;lay/dn STA
+		lay-tstep
+		!&r-next
+	&r-space
+		lay-tstep
+		!&r-next
+	&r-done
+		;lay/dn LDA ?&r-yes
+		#00
+		JMP2r
+	&r-yes
+		#01
+		JMP2r
+
+( -- lv^ : Setext level of the line after the current one. Walks the
+  current line's tail to its newline, then tests the following line as
+  a run of = (level 1) or - (level 2) with optional trailing spaces.
+  l1/l2 and dn are scratch. )
+@lay-setext-look ( -- lv^ )
+	;lay/plo LDA2 ;lay/l1 STA2
+	;lay/phi LDA2 ;lay/l2 STA2
+	&s-tail
+		#0a lay-peek-at ?&s-lead
+		#00 lay-peek-at ?&s-none
+		lay-tstep
+		!&s-tail
+	&s-lead
+		( step past the newline and park the line-2 start )
+		lay-tstep
+		;lay/l1 LDA2 ;lay/s1 STA2
+		;lay/l2 LDA2 ;lay/s2 STA2
+		#3d lay-run ?&s-h1
+		( restore the line-2 start for the dash candidate )
+		;lay/s1 LDA2 ;lay/l1 STA2
+		;lay/s2 LDA2 ;lay/l2 STA2
+		#2d lay-run ?&s-h2
+		!&s-none
+	&s-h1
+		#01
+		JMP2r
+	&s-h2
+		#02
+		JMP2r
+	&s-none
+		#00
+		JMP2r
 
 ( b^ st^ -- : emit one cell through the painter and advance the row )
 @lay-cell ( b^ st^ -- )
@@ -188,6 +251,7 @@
 	#00 ;lay/lastblank STA
 	#00 ;lay/stop STA
 	#00 ;lay/fence STA
+	#00 ;lay/sx STA
 	#00 ;lay/style STA
 	inline-reset
 	&loop
@@ -201,6 +265,10 @@
 			DUP #20 EQU ?&space
 			DUP #09 EQU ?&space
 			;lay/bol LDA #00 EQU ?&content
+			( inside a fence only the tick check stays live: the
+			  close-fence line must still be recognized, everything
+			  else in the interior is verbatim )
+			;lay/fence LDA ?&f-line
 			DUP #23 EQU ?&heading
 			DUP #3e EQU ?&quote
 			DUP #60 EQU ?&tick
@@ -210,11 +278,46 @@
 			DUP #2b EQU ?&plus
 			DUP #30 SUB #0a LTH ?&digit
 			!&content
+	&f-line
+		DUP #60 EQU ?&tick
+		!&content
 	&content
-		inline-byte
-		#00 ;lay/bol STA
-		#00 ;lay/lastblank STA
-		!&loop
+		( the first content byte of a paragraph line looks ahead for
+		  a Setext underline and consumes or restyles accordingly )
+		;lay/bol LDA ?&c-look
+		!&c-run
+		&c-look
+			;lay/fence LDA ?&c-run
+			( a pending underline: consume this line silently, no row )
+			;lay/sx LDA ?&s-eat
+			( otherwise look for the underline that follows this line )
+			lay-setext-look DUP ;lay/sx STA
+			#00 EQU ?&c-run
+			#10 ;lay/style STA
+			!&c-run
+		&c-run
+			inline-byte
+			#00 ;lay/bol STA
+			#00 ;lay/lastblank STA
+			!&loop
+		&s-eat
+			( the underline byte is the current dispatch byte; eat the
+			  rest of the line plus its newline, leave no visual row )
+			POP
+			&s-skip
+				;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+				DUP #00 EQU ?&s-done
+				DUP #0a EQU ?&s-eaten
+				POP
+				lay-step
+				!&s-skip
+			&s-eaten
+				POP
+				lay-step
+			&s-done
+				#00 ;lay/sx STA
+				#01 ;lay/bol STA
+				!&loop
 	&space
 		( leading spaces at the line start are structural )
 		;lay/bol LDA #00 EQU ?&sep-real
@@ -312,12 +415,12 @@
 			!&loop
 
 	&tick
-		POP
-		( `` at the cursor makes this a fence toggle line )
+		( a fence needs two more ticks at the cursor: the cursor sits
+		  past the dispatched tick, so the peeks check bytes two and
+		  three; otherwise the tick flows on as an inline delimiter )
 		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
-		DUP #60 NEQ ?&content
-		POP
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		#60 NEQ ?&content
+		;lay/plo LDA2 INC2 ;lay/phi LDA2 doc-peek
 		#60 NEQ ?&content
 		( it is a fence: consume the remaining ticks and the line )
 		lay-step
@@ -334,7 +437,8 @@
 			POP
 			lay-step
 		&t-done
-			#00 ;lay/bol STA
+			( the fence ate its newline: the next line still opens a block )
+			#01 ;lay/bol STA
 			!&loop
 
 	&table
@@ -346,7 +450,9 @@
 		!&content
 
 	&dash
-		( - at the line start: a marker, a rule, or plain text )
+		( - at the line start: a marker, a rule, or plain text; a
+		  pending Setext H2 underline pre-empts the rule scan )
+		;lay/sx LDA #02 EQU ?&s-eat
 		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
 		DUP #20 EQU ?&list-mark
 		( look ahead for a rule: two more dashes then a space, newline
