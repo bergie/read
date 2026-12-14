@@ -79,7 +79,6 @@ BRK
 		"Cannot 20 "open 20 "the 20 "document toast-show
 		JMP2r
 	&ok
-		;dbg LDA #10 ORA ;dbg STA
 		( the page state starts at the top )
 		#0001 ;page/ord STA2
 		#0000 ;page/cur-lo STA2
@@ -88,7 +87,6 @@ BRK
 		#0000 ;page/next-lo STA2
 		#00 ;page/next-hi STA
 		#0000 ;rg/n STA2
-		;dbg LDA #20 ORA ;dbg STA
 		page-count
 		;page/total STA2
 		( repaint )

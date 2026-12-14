@@ -10,14 +10,11 @@
 
 ( -- n : the document's page count in the current geometry )
 @page-count ( -- n^ )
-	;dbg2 LDA #01 ORA ;dbg2 STA
 	#0000 ;lay/paint STA2
 	#0000 ;lay/n STA2
 	( the first page's walk starts at the document top )
 	#0000 #0000 layout-run
-	;dbg2 LDA #02 ORA ;dbg2 STA
 	&count
-		;dbg2 LDA #04 ORA ;dbg2 STA
 		( park the page's end, count it )
 		SWP2 ;lay/l1 STA2
 		;lay/l2 STA2
@@ -29,7 +26,6 @@
 		;lay/l1 LDA2 ;lay/l2 LDA2
 		;doc/size-lo LDA2 ;doc/size-hi LDA2
 		o32-lt ?&count
-		;dbg2 LDA #08 ORA ;dbg2 STA
 		;lay/n LDA2
 	JMP2r
 

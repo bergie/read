@@ -62,13 +62,13 @@
 @lay-url-look ( -- f^ )
 	;lay/plo LDA2 ;lay/l1 STA2
 	;lay/phi LDA2 ;lay/l2 STA2
-	#74 lay-peek-at ?&no
+	#74 lay-peek-at #00 EQU ?&no
 	lay-tstep
-	#74 lay-peek-at ?&no
+	#74 lay-peek-at #00 EQU ?&no
 	lay-tstep
-	#70 lay-peek-at ?&no
+	#70 lay-peek-at #00 EQU ?&no
 	lay-tstep
-	#3a lay-peek-at ?&no
+	#3a lay-peek-at #00 EQU ?&no
 	#01
 	JMP2r
 	&no
@@ -83,16 +83,11 @@
 
 ( b^ st^ -- : emit one cell through the painter and advance the row )
 @lay-cell ( b^ st^ -- )
-	#71 .System/debug DEO
-	;dbg LDA #10 ORA ;dbg STA
 	;lay/buf-st STA
 	;lay/buf-b STA
-	;dbg4 LDA #01 ORA ;dbg4 STA
 	( the stop flag drops everything from here on )
 	;lay/stop LDA ?&drop
-	;dbg4 LDA #02 ORA ;dbg4 STA
 	;lay/paint LDA2 #0000 EQU2 ?&count
-	;dbg4 LDA #04 ORA ;dbg4 STA
 	( absolute cell coords: the content offset rides in )
 	;view/x0 LDA2 ;lay/x LDA #00 SWP ADD2
 	;view/y0 LDA2 ;lay/y LDA #00 SWP ADD2
@@ -104,27 +99,19 @@
 	&count
 	( the measure pass: the args are parked, nothing to discard )
 	&adv
-		;dbg4 LDA #08 ORA ;dbg4 STA
 		;lay/x LDA INC ;lay/x STA
-		;dbg4 LDA #10 ORA ;dbg4 STA
 		;lay/x LDA #00 SWP ;view/cols LDA2 LTH2 ?&done
-		;dbg4 LDA #20 ORA ;dbg4 STA
 		( a hard wrap inside the word: the row continues at the
 		  current cell position )
 		#00 ;lay/x STA
 		;lay/y LDA INC ;lay/y STA
-		;dbg4 LDA #40 ORA ;dbg4 STA
 		;lay/y LDA ;view/rows LDA LTH ?&done
-		;dbg4 LDA #80 ORA ;dbg4 STA
 		;lay/clo LDA2 ;page/end-lo STA2
 		;lay/chi LDA2 ;page/end-hi STA2
 		#01 ;lay/stop STA
-		;dbg5 LDA #04 ORA ;dbg5 STA
 	&done
-		;dbg5 LDA #01 ORA ;dbg5 STA
 	JMP2r
 	&drop
-		;dbg5 LDA #02 ORA ;dbg5 STA
 		( the args are parked, nothing to discard )
 	JMP2r
 
@@ -261,17 +248,14 @@
 				!&loop
 	&eof
 		POP
-		;dbg2 LDA #10 ORA ;dbg2 STA
 		inline-flush
 		;lay/stop LDA #00 EQU ?&eof-norm
 		!&end
 		&eof-norm
-			;dbg2 LDA #20 ORA ;dbg2 STA
 			;doc/size-lo LDA2
 			;doc/size-hi LDA2
 			JMP2r
 	&end
-		;dbg2 LDA #40 ORA ;dbg2 STA
 		;page/end-lo LDA2
 		;page/end-hi LDA2
 		JMP2r

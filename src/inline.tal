@@ -44,12 +44,10 @@
 		!&buf-plain
 	&label
 		POP
-		;dbg7 LDA #01 ORA ;dbg7 STA
 		( the label runs to the closing bracket, spaces included )
 		DUP #5d EQU ?&label-end
 		!&buf-link
 	&label-end
-		;dbg7 LDA #08 ORA ;dbg7 STA
 		( ] — a target may follow )
 		POP
 		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
@@ -66,27 +64,23 @@
 		JMP2r
 	&target
 		POP
-		;dbg7 LDA #02 ORA ;dbg7 STA
 		( the target runs to the close-paren, capture only )
 		DUP #29 EQU ?&target-end
 		;inl/tn LDA #30 LTH ?&t-cap
 		POP
 		JMP2r
 		&t-cap
-			;dbg7 LDA #04 ORA ;dbg7 STA
 			;inl/tmp ;inl/tn LDA #00 SWP ADD2
 			STA
 			;inl/tn LDA INC ;inl/tn STA
 			JMP2r
 	&target-end
-		;dbg7 LDA #10 ORA ;dbg7 STA
 		POP
 		#00 ;inl/state STA
 		#01 ;inl/pending STA
 		JMP2r
 	&img-label
 		POP
-		;dbg7 LDA #04 ORA ;dbg7 STA
 		( the alt text runs to the closing bracket, spaces included )
 		DUP #5d EQU ?&img-end
 		!&buf-plain
@@ -105,21 +99,18 @@
 		JMP2r
 	&url
 		POP
-		;dbg7 LDA #20 ORA ;dbg7 STA
 		( the url runs to a boundary: space, close-paren, bracket )
 		DUP #20 LTH ?&url-keep
 		DUP #29 EQU ?&url-end
 		DUP #5d EQU ?&url-end
 		!&url-keep
 		&url-end
-			;dbg7 LDA #80 ORA ;dbg7 STA
 			#00 ;inl/state STA
 			#01 ;inl/pending STA
 			POP
 			inline-flush
 			JMP2r
 		&url-keep
-			;dbg7 LDA #40 ORA ;dbg7 STA
 			( capture into the target staging too )
 			;inl/tn LDA #30 LTH ?&u-cap
 			!&buf-link
@@ -145,15 +136,16 @@
 		JMP2r
 	&emph
 		( a repeat of the previous delimiter toggles bold, a fresh
-		  delimiter toggles italic; neither renders )
-		;inl/emp LDA EQU ?&bold
+		  delimiter toggles italic; neither renders — the byte stays
+		  through the comparison so every branch pops it exactly once )
+		DUP ;inl/emp LDA EQU ?&bold
 		( a fresh delimiter )
 		DUP ;inl/emp STA
 		;inl/em LDA #00 EQU ?&em-open
 		( closing: italic off )
 		POP
 		#00 ;inl/em STA
-		;lay/style LDA #fd AND ;lay/style STA
+		;lay/style LDA #fe AND ;lay/style STA
 		JMP2r
 		&em-open
 			POP
@@ -189,19 +181,16 @@
 			JMP2r
 	&url-peek
 		( h at a word boundary: the ttp: lookahead opens a url span )
-		;dbg6 LDA #01 ORA ;dbg6 STA
 		;lay/x LDA #00 EQU ?&u-bound
 		;inl/emp LDA md-bound ?&u-bound
-		;dbg6 LDA #04 ORA ;dbg6 STA
 		!&buf-plain
 		&u-bound
-			;dbg6 LDA #02 ORA ;dbg6 STA
 			lay-url-look ?&u-open
 			!&buf-plain
 			&u-open
-				;dbg6 LDA #08 ORA ;dbg6 STA
 				#05 ;inl/state STA
 				#00 ;inl/tn STA
+				#01 ;inl/pending STA
 				!&url-keep
 	&buf-plain
 		inline-put
@@ -221,10 +210,18 @@
 	DUP #01 EQU ?&content
 	DUP #03 EQU ?&content
 	DUP #02 EQU ?&drop
+	DUP #05 EQU ?&url-sep
 	( the state byte and the separator byte both drop )
 	POP POP
 	inline-flush
 	JMP2r
+	&url-sep
+		POP POP
+		( the bare autolink ends at whitespace: mark the target )
+		#00 ;inl/state STA
+		#01 ;inl/pending STA
+		inline-flush
+		JMP2r
 	&content
 		POP
 		inline-byte
@@ -259,7 +256,12 @@
 		&store
 		STH
 		;lay-wstyle ;lay/w LDA #00 SWP ADD2
-		STHr SWP2 STA
+		( the style is one byte: park the address so the STA sees
+		  value-under-address, the same shape as the char store below )
+		;inl/tmp STA2
+		STHr
+		;inl/tmp LDA2
+		STA
 		( remember the last buffered byte for boundary checks )
 		DUP ;inl/emp STA
 		;lay-word ;lay/w LDA #00 SWP ADD2
@@ -269,27 +271,29 @@
 
 ( -- : emit the buffered word through the layout cell painter )
 @inline-flush ( -- )
-	#67 .System/debug DEO
-	;dbg2 LDA #80 ORA ;dbg2 STA
 	;lay/w LDA #00 EQU ?&empty
+	( the word wrap: a word crossing the column edge moves to the
+	  next visual row before its cells or hitbox land )
+	;lay/x LDA ;lay/w LDA ADD
+	#00 SWP ;view/cols LDA2 LTH2 ?&wrap-ok
+	lay-row
+	#00 ;lay/x STA
+	&wrap-ok
 	( register the hitbox before the run when a target waits and the
 	  word carries link or image styling )
 	;inl/pending LDA #00 EQU ?&emit
 	word-has-link ?&reg
 	!&clear
 	&reg
-		;dbg3 LDA #20 ORA ;dbg3 STA
 		;lay/x LDA #00 SWP
 		;lay/y LDA #00 SWP
 		;lay/w LDA #00 SWP
 		word-kind
 		;inl/tmp #00 ;inl/tn LDA
 		link-add
-		;dbg3 LDA #40 ORA ;dbg3 STA
 	&clear
 		#00 ;inl/pending STA
 	&emit
-		;dbg3 LDA #01 ORA ;dbg3 STA
 		( the cell position starts at the word start )
 		;lay/wlo LDA2 ;lay/clo STA2
 		;lay/whi LDA2 ;lay/chi STA2
@@ -298,21 +302,15 @@
 			;inl/i LDA ;lay/w LDA LTH ?&cell
 			!&done
 			&cell
-				;dbg3 LDA #02 ORA ;dbg3 STA
-				#72 .System/debug DEO
 				;lay-word ;inl/i LDA #00 SWP ADD2 LDA
 				;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
 				( spans land in the search slice; plain cells paint direct )
 				lay-cell
-				;dbg3 LDA #04 ORA ;dbg3 STA
 				&adv
 				lay-cstep
-				;dbg3 LDA #08 ORA ;dbg3 STA
 				;inl/i LDA INC ;inl/i STA
 				!&cells
 	&done
-		;dbg3 LDA #10 ORA ;dbg3 STA
-		;dbg2 LDA #40 ORA ;dbg2 STA
 		#00 ;lay/w STA
 	JMP2r
 	&empty

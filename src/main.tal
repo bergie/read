@@ -21,9 +21,7 @@
 	;meta #06 DEO2
 @on-reset ( -> )
 	( theme: the user's .theme when present, else the HIG palette )
-	;dbg LDA #01 ORA ;dbg STA
 	theme/load
-	;dbg LDA #02 ORA ;dbg STA
 	( the front-end: a host without a Screen device reports width zero )
 	.Screen/width DEI2 #0000 EQU2 ?&con-mode
 	( the screen front-end )
@@ -37,7 +35,6 @@
 	;on-controller .Controller/vector DEO2
 	;on-mouse .Mouse/vector DEO2
 	;on-console .Console/vector DEO2
-	;dbg LDA #04 ORA ;dbg STA
 	( the first paint shows the empty reader; the path arrives later
 	  as console argument events )
 	#01 ;page/dirty STA
@@ -84,14 +81,12 @@ BRK
 
 ( -- : open the path buffer's document and bring the page state up )
 @doc-load ( -- )
-	;dbg LDA #08 ORA ;dbg STA
 	doc-open ?&ok
 		( v1: the console front-end has no painter yet — the toast
 		  marks the failure either way )
 		;m-cannot str-len toast-show
 		JMP2r
 	&ok
-		;dbg LDA #10 ORA ;dbg STA
 		( the page state starts at the top )
 		#0001 ;page/ord STA2
 		#0000 ;page/cur-lo STA2
@@ -100,7 +95,6 @@ BRK
 		#0000 ;page/next-lo STA2
 		#00 ;page/next-hi STA
 		#0000 ;rg/n STA2
-		;dbg LDA #20 ORA ;dbg STA
 		page-count
 		;page/total STA2
 		( repaint )

@@ -35,13 +35,6 @@
 
 |2f00
 @read $1
-@dbg $1 ( the flow accumulator: OR-sets one bit per checkpoint )
-@dbg2 $1 ( a second accumulator for inner flow )
-@dbg3 $1 ( a third accumulator for the flush cell loop )
-@dbg4 $1 ( a step accumulator: distinct bit per lay-cell step )
-@dbg5 $1 ( a fifth accumulator for the wrap tail )
-@dbg6 $1 ( a sixth accumulator for the url-peek paths )
-@dbg7 $1 ( a seventh accumulator for the inline state machine )
 @sys $2 &w $2 &h $2
 @view $2 &cols $2 &rows $1 &x0 $2 &y0 $2
 @doc $1 &ws-lo $2 &ws-hi $2 &wlen $2

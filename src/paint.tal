@@ -77,8 +77,6 @@
 
 ( x* y* b^ st^ -- : the layout cell painter for the screen )
 @paint-cell ( x* y* b^ st^ -- )
-	#70 .System/debug DEO
-	;dbg LDA #20 ORA ;dbg STA
 	;pc/st STA
 	;pc/c STA
 	( unmapped bytes clamp to the blank )
@@ -160,11 +158,9 @@
 
 ( -- : clear the content region, then run the layout with painting )
 @paint-page ( -- )
-	;dbg LDA #04 ORA ;dbg STA
 	#00 ;pc/i STA
 	&clear-rows
 		;pc/i LDA ;view/rows LDA LTH ?&clear-row
-		;dbg LDA #08 ORA ;dbg STA
 		!&clear-done
 		&clear-row
 			#00 ;pc/j STA
@@ -238,7 +234,10 @@
 	;pc/i STA
 	( the slash )
 	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2
-	#2f SWP2 STA
+	;pc/xx STA2
+	#2f
+	;pc/xx LDA2
+	STA
 	;page/total LDA2
 	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2 INC2
 	dec-store
@@ -315,12 +314,10 @@
 
 ( -- : the master repaint )
 @paint-view ( -- )
-	;dbg LDA #01 ORA ;dbg STA
 	;doc/open LDA ?&doc
 		paint-empty
 		JMP2r
 	&doc
-		;dbg LDA #02 ORA ;dbg STA
 		paint-page
 		paint-header
 		paint-bottom
