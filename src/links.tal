@@ -1,0 +1,129 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( links.tal — the link hitboxes and their activation. Each flush of a
+  link-styled word registers a hitbox (x, y, w, kind, arena offset,
+  target length); activation resolves the target: a bare name or a
+  #slug is an internal anchor resolved against the document, anything
+  with a scheme is an external URL the host opens through the spool.
+  The mouse finds its hitbox by cell. )
+
+@link/n $1 @link/focus $1 @link/ptr $2
+@link/a $2 @link/b $2 @link/c $1 @link/d $2 @link/e1 $1
+@link/e2 $2 @link/f $2 @link/g $2 @link/h $1
+
+( -- : clear the hitbox table and the arena for a fresh page )
+@link-reset ( -- )
+	#00 ;link/n STA
+	#0000 ;link/ptr STA2
+	#ff ;link/focus STA
+	JMP2r
+
+( x* y* w* kind^ ptr* len^ -- : register a hitbox; the target copies
+  into the link arena at the arena's write pointer )
+@link-add ( x* y* w* kind^ ptr* len^ -- )
+	( park: the len is one byte, the x/y/w/ptr ride as shorts )
+	;link/e1 STA
+	;link/d STA2
+	;link/c STA
+	;link/b STA2
+	;link/f STA2
+	;link/e2 STA2
+	( capacity )
+	;link/n LDA #3f LTH ?&room
+	JMP2r
+	&room
+		( the arena copy: src, dst, len )
+		;link/d LDA2
+		;link-arena ;link/ptr LDA2 ADD2
+		#00 ;link/e1 LDA
+		mem-cpy
+		( the 12-byte entry: x, y, w, kind, target offset, length )
+		;hitbox ;link/n LDA #00 SWP #000c MUL2 ADD2
+		;link/g STA2
+		;link/e2 LDA2 ;link/g LDA2 STA2
+		;link/f LDA2 ;link/g LDA2 INC2 STA2
+		;link/b LDA2 ;link/g LDA2 #0004 ADD2 STA2
+		;link/c LDA ;link/g LDA2 #0006 ADD2 STA
+		;link/d LDA2 ;link/g LDA2 #0007 ADD2 STA2
+		;link/e1 LDA ;link/g LDA2 #0009 ADD2 STA
+		( advance the arena and count )
+		;link/ptr LDA2 #00 ;link/e1 LDA ADD2
+		;link/ptr STA2
+		;link/n LDA INC ;link/n STA
+	JMP2r
+
+( mx* my* -- id^ : the hitbox under the pointer, ff when none )
+@link-hit-find ( mx* my* -- id^ )
+	( pointer to cells: (mx / 8) - x0, (my / 16) - y0 )
+	SWP2 #0008 DIV2
+	;view/x0 LDA2 SUB2
+	SWP2 #0010 DIV2
+	;view/y0 LDA2 SUB2
+	( cell coords on the stack: cx cy — park, cy on top )
+	;link/f STA2
+	;link/e2 STA2
+	#00 ;link/h STA
+	&scan
+		;link/h LDA ;link/n LTH ?&test
+		#ff
+		JMP2r
+		&test
+			;hitbox ;link/h LDA #00 SWP #000c MUL2 ADD2
+			;link/d STA2
+			( row match ? )
+			;link/d LDA2 INC2 LDA ;link/f LDA EQU ?&col
+			!&next
+			&col
+				( column: x <= cx < x + w, in byte arithmetic )
+				;link/e2 LDA ;link/d LDA2 LDA SUB
+				;link/d LDA2 INC2 INC2 LDA LTH ?&hit
+			&next
+				;link/h LDA INC ;link/h STA
+				!&scan
+		&hit
+			;link/h LDA
+	JMP2r
+
+( id^ -- : activate the link )
+@link-activate ( id^ -- )
+	( entry )
+	;hitbox OVR #00 SWP #000c MUL2 ADD2
+	( target string: the arena offset at +7, length at +9 )
+	OVR2 #0007 ADD2 LDA2
+	;link-arena ADD2
+	;link/d STA2
+	OVR2 #0009 ADD2 LDA
+	;link/e1 STA
+	( focus this link and repaint so the emphasis lands )
+	;link/focus STA
+	( internal anchors head with #, external urls carry a scheme )
+	;link/d LDA2 LDA
+	DUP #23 EQU ?&internal
+	POP
+	!&external
+	&internal
+		POP
+		;m-anchor str-len toast-show
+		JMP2r
+	&external
+		( the host opens the url: stage it in the spool buffer, then
+		  toast "URL: <target>" )
+		;link/d LDA2
+		;spool-buf
+		#00 ;link/e1 LDA
+		mem-cpy
+		;link/e1 LDA #4a LTH ?&len-ok
+		#4a ;link/e1 STA
+		&len-ok
+		;url-prefix ;toast-buf #0005 mem-cpy
+		;link/d LDA2
+		;toast-buf INC2 INC2 INC2 INC2 INC2
+		#00 ;link/e1 LDA
+		mem-cpy
+		;toast-buf INC2 INC2 INC2 INC2 INC2 #00 ;link/e1 LDA ADD2
+		;link/f STA2
+		#00 ;link/f LDA2 STA
+		;link/e1 LDA INC INC INC INC INC ;toast/n STA
+		paint-view
+	JMP2r
+
+@url-prefix "URL 3a 20 00

@@ -1,0 +1,355 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( inline.tal — the word buffer and the inline Markdown state machine
+  that feeds it: emphasis toggles, code spans, [label](target) links,
+  ![alt](target) image placeholders and bare https:// autolinks. The
+  block scanner in layout.tal drives inline-byte for content bytes and
+  inline-sep at word boundaries; inline-flush emits the buffered word
+  through the layout cell painter. Word bytes carry a per-byte style;
+  a link word registers its hitbox when the flush sees the pending
+  target captured into inl/tmp. )
+
+@inl/state $1 ( 0 plain, 1 label, 2 target, 3 img-label, 5 url )
+@inl/em $1 @inl/emp $1
+@inl/tmp $50 ( the captured target staging )
+@inl/tn $1 ( the capture length )
+@inl/pending $1 ( a target waits: the next link-styled flush registers )
+@inl/i $1 ( the scan and emit cursor )
+
+( -- : reset the inline state for a new page )
+@inline-reset ( -- )
+	#00 ;inl/state STA
+	#00 ;inl/em STA
+	#00 ;inl/emp STA
+	#00 ;inl/tn STA
+	#00 ;inl/pending STA
+	#00 ;lay/w STA
+	JMP2r
+
+( b^ -- : one content byte. Runs the inline machine and buffers the
+  visible bytes with their styles. Delimiters render nothing. )
+@inline-byte ( b^ -- )
+	( fence lines take every byte verbatim in the code style )
+	;lay/fence LDA ?&fence
+	( the state machine )
+	;inl/state LDA
+	DUP #01 EQU ?&label
+	DUP #02 EQU ?&target
+	DUP #03 EQU ?&img-label
+	DUP #05 EQU ?&url
+	POP
+	( plain text: markup intros )
+	!&plain
+	&fence
+		#04 ;lay/style STA
+		!&buf-plain
+	&label
+		POP
+		;dbg7 LDA #01 ORA ;dbg7 STA
+		( the label runs to the closing bracket, spaces included )
+		DUP #5d EQU ?&label-end
+		!&buf-link
+	&label-end
+		;dbg7 LDA #08 ORA ;dbg7 STA
+		( ] — a target may follow )
+		POP
+		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		#28 EQU ?&to-target
+		( no target: the bracket renders literally )
+		#5d inline-put
+		#00 ;inl/state STA
+		JMP2r
+	&to-target
+		#02 ;inl/state STA
+		#00 ;inl/tn STA
+		( consume the open-paren )
+		lay-step
+		JMP2r
+	&target
+		POP
+		;dbg7 LDA #02 ORA ;dbg7 STA
+		( the target runs to the close-paren, capture only )
+		DUP #29 EQU ?&target-end
+		;inl/tn LDA #30 LTH ?&t-cap
+		POP
+		JMP2r
+		&t-cap
+			;dbg7 LDA #04 ORA ;dbg7 STA
+			;inl/tmp ;inl/tn LDA #00 SWP ADD2
+			STA
+			;inl/tn LDA INC ;inl/tn STA
+			JMP2r
+	&target-end
+		;dbg7 LDA #10 ORA ;dbg7 STA
+		POP
+		#00 ;inl/state STA
+		#01 ;inl/pending STA
+		JMP2r
+	&img-label
+		POP
+		;dbg7 LDA #04 ORA ;dbg7 STA
+		( the alt text runs to the closing bracket, spaces included )
+		DUP #5d EQU ?&img-end
+		!&buf-plain
+	&img-end
+		POP
+		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		#28 EQU ?&img-target
+		#5d inline-put
+		#00 ;inl/state STA
+		JMP2r
+	&img-target
+		#02 ;inl/state STA
+		#00 ;inl/tn STA
+		( the target capture continues in state 2 )
+		lay-step
+		JMP2r
+	&url
+		POP
+		;dbg7 LDA #20 ORA ;dbg7 STA
+		( the url runs to a boundary: space, close-paren, bracket )
+		DUP #20 LTH ?&url-keep
+		DUP #29 EQU ?&url-end
+		DUP #5d EQU ?&url-end
+		!&url-keep
+		&url-end
+			;dbg7 LDA #80 ORA ;dbg7 STA
+			#00 ;inl/state STA
+			#01 ;inl/pending STA
+			POP
+			inline-flush
+			JMP2r
+		&url-keep
+			;dbg7 LDA #40 ORA ;dbg7 STA
+			( capture into the target staging too )
+			;inl/tn LDA #30 LTH ?&u-cap
+			!&buf-link
+			&u-cap
+				DUP
+				;inl/tmp ;inl/tn LDA #00 SWP ADD2
+				STA
+				;inl/tn LDA INC ;inl/tn STA
+				!&buf-link
+	&plain
+		( markup intros in plain text )
+		DUP #60 EQU ?&code
+		DUP #2a EQU ?&emph
+		DUP #5f EQU ?&emph
+		DUP #5b EQU ?&brack
+		DUP #21 EQU ?&bang
+		DUP #68 EQU ?&url-peek
+		!&buf-plain
+	&code
+		( backtick toggles the code bit, renders nothing )
+		POP
+		;lay/style LDA #04 EOR ;lay/style STA
+		JMP2r
+	&emph
+		( a repeat of the previous delimiter toggles bold, a fresh
+		  delimiter toggles italic; neither renders )
+		;inl/emp LDA EQU ?&bold
+		( a fresh delimiter )
+		DUP ;inl/emp STA
+		;inl/em LDA #00 EQU ?&em-open
+		( closing: italic off )
+		POP
+		#00 ;inl/em STA
+		;lay/style LDA #fd AND ;lay/style STA
+		JMP2r
+		&em-open
+			POP
+			#01 ;inl/em STA
+			;lay/style LDA #01 ORA ;lay/style STA
+			JMP2r
+		&bold
+			POP
+			#00 ;inl/emp STA
+			;lay/style LDA #02 EOR ;lay/style STA
+			JMP2r
+	&brack
+		( [ opens a link label )
+		#01 ;inl/state STA
+		POP
+		JMP2r
+	&bang
+		( ! — an image when [ follows )
+		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		#5b EQU ?&img-open
+		!&buf-plain
+		&img-open
+			( consume the bracket and stamp the placeholder prefix )
+			lay-step
+			POP
+			#03 ;inl/state STA
+			#5b inline-put
+			#49 inline-put
+			#4d inline-put
+			#47 inline-put
+			#3a inline-put
+			#20 inline-put
+			JMP2r
+	&url-peek
+		( h at a word boundary: the ttp: lookahead opens a url span )
+		;dbg6 LDA #01 ORA ;dbg6 STA
+		;lay/x LDA #00 EQU ?&u-bound
+		;inl/emp LDA md-bound ?&u-bound
+		;dbg6 LDA #04 ORA ;dbg6 STA
+		!&buf-plain
+		&u-bound
+			;dbg6 LDA #02 ORA ;dbg6 STA
+			lay-url-look ?&u-open
+			!&buf-plain
+			&u-open
+				;dbg6 LDA #08 ORA ;dbg6 STA
+				#05 ;inl/state STA
+				#00 ;inl/tn STA
+				!&url-keep
+	&buf-plain
+		inline-put
+		JMP2r
+	&buf-link
+		( the byte carries the link bit; the flush registers the
+		  hitbox against the pending target )
+		;lay/style LDA #08 ORA
+		inline-put-st
+		JMP2r
+
+( b^ -- : a separator byte. Inside link labels and image placeholders
+  the space is content; in a target capture it drops silently; in
+  plain text or a url it ends the word. )
+@inline-sep ( b^ -- )
+	;inl/state LDA
+	DUP #01 EQU ?&content
+	DUP #03 EQU ?&content
+	DUP #02 EQU ?&drop
+	( the state byte and the separator byte both drop )
+	POP POP
+	inline-flush
+	JMP2r
+	&content
+		POP
+		inline-byte
+		JMP2r
+	&drop
+		POP POP
+		JMP2r
+
+( -- : end of line — flush the word and cancel any open label state )
+@inline-newline ( -- )
+	inline-flush
+	#00 ;inl/state STA
+	#00 ;inl/em STA
+	#00 ;inl/emp STA
+	JMP2r
+
+( b^ -- : buffer a byte with the current run style )
+@inline-put ( b^ -- )
+	;lay/style LDA
+	( fall through )
+@inline-put-st ( b^ st^ -- )
+	;lay/w LDA #5e LTH ?&room
+	POP2
+	JMP2r
+	&room
+		( the first byte fixes the word start offset )
+		;lay/w LDA #00 EQU ?&first
+		!&store
+		&first
+			;lay/plo LDA2 ;lay/wlo STA2
+			;lay/phi LDA2 ;lay/whi STA2
+		&store
+		STH
+		;lay-wstyle ;lay/w LDA #00 SWP ADD2
+		STHr SWP2 STA
+		( remember the last buffered byte for boundary checks )
+		DUP ;inl/emp STA
+		;lay-word ;lay/w LDA #00 SWP ADD2
+		STA
+		;lay/w LDA INC ;lay/w STA
+		JMP2r
+
+( -- : emit the buffered word through the layout cell painter )
+@inline-flush ( -- )
+	#67 .System/debug DEO
+	;dbg2 LDA #80 ORA ;dbg2 STA
+	;lay/w LDA #00 EQU ?&empty
+	( register the hitbox before the run when a target waits and the
+	  word carries link or image styling )
+	;inl/pending LDA #00 EQU ?&emit
+	word-has-link ?&reg
+	!&clear
+	&reg
+		;dbg3 LDA #20 ORA ;dbg3 STA
+		;lay/x LDA #00 SWP
+		;lay/y LDA #00 SWP
+		;lay/w LDA #00 SWP
+		word-kind
+		;inl/tmp #00 ;inl/tn LDA
+		link-add
+		;dbg3 LDA #40 ORA ;dbg3 STA
+	&clear
+		#00 ;inl/pending STA
+	&emit
+		;dbg3 LDA #01 ORA ;dbg3 STA
+		( the cell position starts at the word start )
+		;lay/wlo LDA2 ;lay/clo STA2
+		;lay/whi LDA2 ;lay/chi STA2
+		#00 ;inl/i STA
+		&cells
+			;inl/i LDA ;lay/w LDA LTH ?&cell
+			!&done
+			&cell
+				;dbg3 LDA #02 ORA ;dbg3 STA
+				#72 .System/debug DEO
+				;lay-word ;inl/i LDA #00 SWP ADD2 LDA
+				;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
+				( spans land in the search slice; plain cells paint direct )
+				lay-cell
+				;dbg3 LDA #04 ORA ;dbg3 STA
+				&adv
+				lay-cstep
+				;dbg3 LDA #08 ORA ;dbg3 STA
+				;inl/i LDA INC ;inl/i STA
+				!&cells
+	&done
+		;dbg3 LDA #10 ORA ;dbg3 STA
+		;dbg2 LDA #40 ORA ;dbg2 STA
+		#00 ;lay/w STA
+	JMP2r
+	&empty
+		JMP2r
+
+( -- f^ : does the buffered word carry link or image styling ? )
+@word-has-link ( -- f^ )
+	#00 ;inl/i STA
+	&scan
+		;inl/i LDA ;lay/w LDA LTH ?&byte
+		#00
+		JMP2r
+		&byte
+			;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
+			DUP #08 AND ?&yes
+			DUP #20 AND ?&yes
+			POP
+			;inl/i LDA INC ;inl/i STA
+			!&scan
+	&yes
+		POP
+		#01
+	JMP2r
+
+( -- k^ : the hitbox kind: image when the word carries the img bit )
+@word-kind ( -- k^ )
+	#00 ;inl/i STA
+	&scan
+		;inl/i LDA ;lay/w LDA LTH ?&byte
+		#00
+		JMP2r
+		&byte
+			;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
+			DUP #20 AND ?&img
+			POP
+			;inl/i LDA INC ;inl/i STA
+			!&scan
+	&img
+		#01
+	JMP2r

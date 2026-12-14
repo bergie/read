@@ -1,0 +1,327 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( paint.tal — the screen front-end painter: the layout's cell painter,
+  the header band with title and progress, the content clear pass and
+  the indicator row. The palette comes from theme.tal at reset; the
+  8x16 Atkinson atlas draws one glyph per DEO with sprite auto 0x15.
+  Cell geometry lives in view/: x0/y0 in cells, cols/rows cell counts. )
+
+@gfx-solid
+	ffff ffff ffff ffff ffff ffff ffff ffff
+@gfx-under
+	0000 0000 0000 0000 0000 0000 0000 ff00
+
+@title-buf $1e @title/len $1
+@pc/c $1 @pc/st $1 @pc/f $1 @pc/i $1 @pc/j $1 @pc/k $1
+@pc/y $2 @pc/l2 $2 @pc/xx $2 @pc/yy $2 @pc/ga $2
+
+( -- : the title from the path's basename into title-buf )
+@paint-title ( -- )
+	( the byte after the last path separator )
+	#00 ;pc/i STA
+	#00 ;pc/j STA
+	&ts
+		;path-buf ;pc/j LDA #00 SWP ADD2 LDA
+		DUP #00 EQU ?&ts-done
+		DUP #2f EQU ?&ts-slash
+		POP
+		;pc/j LDA INC ;pc/j STA
+		!&ts
+	&ts-slash
+		POP
+		;pc/j LDA INC ;pc/i STA
+		;pc/j LDA INC ;pc/j STA
+		!&ts
+	&ts-done
+		POP
+		( copy up to 29 characters into the title buffer )
+		#00 ;pc/k STA
+		&tc
+			;path-buf ;pc/i LDA #00 SWP ADD2 LDA
+			DUP #00 EQU ?&tc-done
+			;pc/k LDA #1d LTH ?&tc-put
+			POP
+			!&tc-done
+			&tc-put
+				;title-buf ;pc/k LDA #00 SWP ADD2
+				STA
+				;pc/k LDA INC ;pc/k STA
+				;pc/i LDA INC ;pc/i STA
+				!&tc
+		&tc-done
+			POP
+			;pc/k LDA ;title/len STA
+	JMP2r
+
+( x* y* st^ str* -- : paint a NUL-terminated string of cells )
+@paint-str ( x* y* st^ str* -- )
+	;pc/l2 STA2
+	;pc/k STA
+	;pc/y STA2
+	;pc/i STA2
+	&loop
+		;pc/l2 LDA2 LDA
+		DUP #00 EQU ?&done
+		STH
+		;pc/i LDA2
+		;pc/y LDA2
+		STHr
+		;pc/k LDA
+		;paint-cell
+		JSR2
+		;pc/i LDA2 INC2 ;pc/i STA2
+		;pc/l2 LDA2 INC2 ;pc/l2 STA2
+		!&loop
+	&done
+		POP
+	JMP2r
+
+( x* y* b^ st^ -- : the layout cell painter for the screen )
+@paint-cell ( x* y* b^ st^ -- )
+	#70 .System/debug DEO
+	;dbg LDA #20 ORA ;dbg STA
+	;pc/st STA
+	;pc/c STA
+	( unmapped bytes clamp to the blank )
+	;pc/c LDA
+	#20 SUB #5f GTH ?&clamp
+	!&c-ok
+	&clamp
+		#20 ;pc/c STA
+	&c-ok
+	( screen position: absolute rows — y sits on top of the stack
+	  after the parks, so the row is addressed first; the coords stash
+	  because sprite auto-y walks the position after every draw )
+	#0010 MUL2
+	;pc/yy STA2
+	#0008 MUL2
+	;pc/xx STA2
+	;pc/yy LDA2 .Screen/y DEO2
+	;pc/xx LDA2 .Screen/x DEO2
+	( the color: heading accent, code or muted gray, else ink )
+	;pc/st LDA
+	DUP #10 AND ?&accent
+	DUP #44 AND #00 NEQ ?&muted
+	#01
+	!&color
+	&accent
+		#03
+		!&color
+	&muted
+		#02
+	&color
+		;pc/f STA
+		( the glyph tile: one 8x16 sprite per byte, stashed for restore )
+		;FONT-BODY ;pc/c LDA #00 SWP #0020 SUB2 #0010 MUL2 ADD2
+		;pc/ga STA2
+		( inverted cells fill solid and erase the glyph )
+		;pc/st LDA #80 AND ?&invert
+		( plain cells: a space paints no glyph )
+		;pc/c LDA #20 EQU ?&bare
+		;pc/ga LDA2 .Screen/addr DEO2
+		;pc/yy LDA2 .Screen/y DEO2
+		;pc/xx LDA2 .Screen/x DEO2
+		;pc/f LDA #40 ORA
+		.Screen/sprite DEO
+		&bare
+			( the link underline rides on both kinds of cells )
+			;pc/st LDA #08 AND ?&under
+			POP
+			JMP2r
+			&under
+				POP
+				;gfx-under .Screen/addr DEO2
+				;pc/yy LDA2 .Screen/y DEO2
+				;pc/xx LDA2 .Screen/x DEO2
+				;pc/f LDA #40 ORA
+				.Screen/sprite DEO
+				JMP2r
+	&invert
+		;gfx-solid .Screen/addr DEO2
+		;pc/yy LDA2 .Screen/y DEO2
+		;pc/xx LDA2 .Screen/x DEO2
+		#41 .Screen/sprite DEO
+		( restore the glyph tile and erase it — paper shows through )
+		;pc/ga LDA2 .Screen/addr DEO2
+		;pc/yy LDA2 .Screen/y DEO2
+		;pc/xx LDA2 .Screen/x DEO2
+		;pc/c LDA #20 EQU ?&inv-bare
+		#40 .Screen/sprite DEO
+		&inv-bare
+			;pc/st LDA #08 AND ?&under-inv
+			POP
+			JMP2r
+			&under-inv
+				POP
+				;gfx-under .Screen/addr DEO2
+				;pc/yy LDA2 .Screen/y DEO2
+				;pc/xx LDA2 .Screen/x DEO2
+				#41 .Screen/sprite DEO
+				JMP2r
+
+( -- : clear the content region, then run the layout with painting )
+@paint-page ( -- )
+	;dbg LDA #04 ORA ;dbg STA
+	#00 ;pc/i STA
+	&clear-rows
+		;pc/i LDA ;view/rows LDA LTH ?&clear-row
+		;dbg LDA #08 ORA ;dbg STA
+		!&clear-done
+		&clear-row
+			#00 ;pc/j STA
+			&clear-cols
+				;pc/j LDA #00 SWP ;view/cols LDA2 LTH2 ?&clear-cell
+				!&clear-next
+				&clear-cell
+					;view/x0 LDA2 ;pc/j LDA #00 SWP ADD2
+					#0008 MUL2
+					.Screen/x DEO2
+					;view/y0 LDA2 ;pc/i LDA #00 SWP ADD2
+					#0010 MUL2
+					.Screen/y DEO2
+					;gfx-solid .Screen/addr DEO2
+					#40 .Screen/sprite DEO
+					;pc/j LDA INC ;pc/j STA
+					!&clear-cols
+			&clear-next
+				;pc/i LDA INC ;pc/i STA
+				!&clear-rows
+	&clear-done
+	( the run paints through the layout painter )
+	;paint-cell ;lay/paint STA2
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 layout-run
+	( the run's end is the next page's start )
+	SWP2 ;page/next-lo STA2
+	;page/next-hi STA2
+	JMP2r
+
+( -- : the header band — a toast over the title, indicator at the
+  right )
+@paint-header ( -- )
+	( the solid band: one cell row of ink across the screen )
+	#00 ;pc/j STA
+	&band
+		;pc/j LDA #00 SWP
+		;sys/w LDA2 #0008 DIV2
+		LTH2 ?&band-put
+		!&band-done
+		&band-put
+			;pc/j LDA #00 SWP #0008 MUL2
+			.Screen/x DEO2
+			#0000 .Screen/y DEO2
+			;gfx-solid .Screen/addr DEO2
+			#41 .Screen/sprite DEO
+			;pc/j LDA INC ;pc/j STA
+			!&band
+	&band-done
+	( the toast rides over the title when set )
+	;toast/n LDA #00 EQU ?&title
+		#0001 #0000 #80 ;toast-buf paint-str
+		!&with-indicator
+	&title
+		paint-title
+		;title/len LDA #00 EQU ?&app-name
+		#0001 #0000 #80 ;title-buf paint-str
+		!&with-indicator
+		&app-name
+			#0001 #0000 #80 ;app-name paint-str
+	&with-indicator
+		paint-indicator
+	JMP2r
+
+( -- : build p.N/M in fmt-b, paint it right-aligned in the band )
+@paint-indicator ( -- )
+	#70 ;fmt-b STA
+	#2e ;fmt-b INC2 STA
+	;page/ord LDA2
+	;fmt-b INC2 INC2
+	dec-store
+	;pc/i STA
+	( the slash )
+	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2
+	#2f SWP2 STA
+	;page/total LDA2
+	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2 INC2
+	dec-store
+	;pc/k STA
+	( the length: the p., the dot, the two numbers, the slash )
+	;pc/i LDA INC INC ;pc/k LDA ADD
+	;pc/j STA
+	( the cell x: header cells minus the text minus one )
+	;sys/w LDA2 #0008 DIV2
+	#00 ;pc/j LDA SUB2 #0002 SUB2
+	#0000
+	#80
+	;fmt-b
+	paint-str
+	JMP2r
+
+( -- : the indicator row under the content: three softkeys )
+@paint-bottom ( -- )
+	( the bottom cell row: y0 + rows )
+	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2
+	;pc/y STA2
+	( links at the left )
+	#0001
+	;pc/y LDA2
+	#00
+	;sk-links
+	paint-str
+	( info near the middle )
+	;view/cols LDA2 #0002 DIV2 #0001 SUB2
+	;pc/y LDA2
+	#00
+	;sk-info
+	paint-str
+	( quit at the right )
+	;view/cols LDA2 #0004 SUB2
+	;pc/y LDA2
+	#00
+	;sk-quit
+	paint-str
+	JMP2r
+
+@sk-links "Links 00
+@sk-info "Info 00
+@sk-quit "Quit 00
+@app-name "Read 00
+@empty-msg "Open 20 "a 20 "document 3a 20 "read.rom 20 "path 00
+
+( -- : the empty state — no document open yet )
+@paint-empty ( -- )
+	paint-header
+	( the hint, a few rows in )
+	#0003
+	;view/rows LDA #00 SWP #0002 DIV2 INC2
+	#00
+	;empty-msg
+	paint-str
+	JMP2r
+
+( str* len^ -- : stage a toast and mark the view dirty )
+@toast-show ( str* len^ -- )
+	( park the length )
+	;pc/i STA
+	( the copy: src, dst, len )
+	;toast-buf
+	#00 ;pc/i LDA
+	mem-cpy
+	( NUL terminate, count, mark dirty )
+	;toast-buf #00 ;pc/i LDA ADD2
+	;pc/xx STA2
+	#00 ;pc/xx LDA2 STA
+	;pc/i LDA ;toast/n STA
+	#01 ;page/dirty STA
+	JMP2r
+
+( -- : the master repaint )
+@paint-view ( -- )
+	;dbg LDA #01 ORA ;dbg STA
+	;doc/open LDA ?&doc
+		paint-empty
+		JMP2r
+	&doc
+		;dbg LDA #02 ORA ;dbg STA
+		paint-page
+		paint-header
+		paint-bottom
+	JMP2r

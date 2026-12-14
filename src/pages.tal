@@ -1,0 +1,173 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( pages.tal — page movement over the document: counting pages for the
+  indicator, turning forward through the page history ring, turning
+  back through the ring or, when it is empty, the paragraph-aligned
+  walk-back over the sliding window, and jumping straight to a page
+  number by replaying the layout. )
+
+@pg/a $1 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
+@rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
+
+( -- n : the document's page count in the current geometry )
+@page-count ( -- n^ )
+	;dbg2 LDA #01 ORA ;dbg2 STA
+	#0000 ;lay/paint STA2
+	#0000 ;lay/n STA2
+	( the first page's walk starts at the document top )
+	#0000 #0000 layout-run
+	;dbg2 LDA #02 ORA ;dbg2 STA
+	&count
+		;dbg2 LDA #04 ORA ;dbg2 STA
+		( park the page's end, count it )
+		SWP2 ;lay/l1 STA2
+		;lay/l2 STA2
+		;lay/n LDA2 INC2 ;lay/n STA2
+		( the next page starts at the end: walk again from there )
+		;lay/l1 LDA2 ;lay/l2 LDA2
+		layout-run
+		( the next end sits short of the file size ? )
+		;lay/l1 LDA2 ;lay/l2 LDA2
+		;doc/size-lo LDA2 ;doc/size-hi LDA2
+		o32-lt ?&count
+		;dbg2 LDA #08 ORA ;dbg2 STA
+		;lay/n LDA2
+	JMP2r
+
+( lo* hi* -- : push a page start onto the ring, capped at 512 entries )
+@ring-push ( lo* hi* -- )
+	;rg/q STA2
+	;rg/p STA2
+	;rg/n LDA2 #0200 LTH2 ?&room
+	JMP2r
+	&room
+		;ring ;rg/n LDA2 #0004 MUL2 ADD2
+		( the entry: lo at +0, hi at +2 )
+		DUP2 ;rg/p LDA2 STA2
+		DUP2 INC2 ;rg/q LDA2 STA2
+		POP2
+		;rg/n LDA2 INC2 ;rg/n STA2
+	JMP2r
+
+( -- ok^ : pop the ring; the entry lands in rg/r (lo) and rg/s (hi) )
+@ring-pop ( -- ok^ )
+	;rg/n LDA2 #0000 EQU2 ?&empty
+	;rg/n LDA2 #0002 SUB2 ;rg/n STA2
+	;ring ;rg/n LDA2 #00 SWP #0004 MUL2 ADD2
+	LDA2 ;rg/r STA2
+	INC2 LDA ;rg/s STA
+	#01
+	JMP2r
+	&empty
+		#00
+	JMP2r
+
+( -- : turn forward one page )
+@pages-next ( -- )
+	;doc/open LDA #00 EQU ?&none
+	( the last page ? )
+	;page/next-lo LDA2 ;page/next-hi LDA2
+	;page/cur-lo LDA2 ;page/cur-hi LDA2
+	o32-eq ?&last
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	;page/ord LDA2 INC2 ;page/ord STA2
+	;page/next-lo LDA2 ;page/cur-lo STA2
+	;page/next-hi LDA2 ;page/cur-hi STA2
+	paint-view
+	JMP2r
+	&last
+		;m-end str-len toast-show
+		JMP2r
+	&none
+		;m-no-doc str-len toast-show
+	JMP2r
+
+( -- : turn back one page — the ring first, then the walk-back )
+@pages-prev ( -- )
+	;doc/open LDA #00 EQU ?&none
+	( already at the start ? )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2
+	o32-zero ?&start
+	ring-pop ?&from-ring
+	pages-prev-4k
+	paint-view
+	JMP2r
+	&from-ring
+		;rg/r LDA2 ;page/cur-lo STA2
+		;rg/s LDA ;page/cur-hi STA
+		paint-view
+		JMP2r
+	&start
+		;m-start str-len toast-show
+		JMP2r
+	&none
+		;m-no-doc str-len toast-show
+	JMP2r
+
+( -- : the ring is empty — walk back about 8 KB and align the page
+  start to the nearest paragraph break before the old page start )
+@pages-prev-4k ( -- )
+	( the candidate: cur - 0x8000, clamped at 0 )
+	;page/cur-hi LDA #00 EQU ?&maybe-zero
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 o32-sub
+	!&cand
+	&maybe-zero
+		;page/cur-lo LDA2 #8000 LTH2 ?&zero
+		;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 o32-sub
+		!&cand
+	&zero
+		#0000
+	&cand
+		( park the candidate: lo in pg/c, hi in pg/d )
+		;pg/d STA2
+		;pg/c STA2
+		( the window moves to the candidate's chunk base )
+		;pg/c LDA2 ;pg/d LDA2 doc-ensure
+		( the candidate's window index: cand-lo - ws-lo, wrapped )
+		;pg/c LDA2 ;doc/ws-lo LDA2 SUB2
+		;pg/lo STA2
+		&scan
+			( at the window start ? the chunk base is the page start )
+			;pg/lo LDA2 #0000 EQU2 ?&floor
+			( the two bytes before the index form the blank line ? )
+			;docwin ;pg/lo LDA2 #0002 SUB2 ADD2 LDA
+			#0a NEQ ?&back
+			;docwin ;pg/lo LDA2 #0002 SUB2 ADD2 LDA
+			#0a NEQ ?&back
+			!&found
+			&back
+				;pg/lo LDA2 #0002 SUB2 ;pg/lo STA2
+				!&scan
+		&floor
+			#0000 ;pg/lo STA2
+		&found
+			( the window base is 0x8000-aligned: the short add never
+			  carries )
+			;doc/ws-lo LDA2 ;pg/lo LDA2 ADD2
+			;page/cur-lo STA2
+			;doc/ws-hi LDA ;page/cur-hi STA
+	JMP2r
+
+( n^ -- : jump to the 1-based page number by replaying the layout )
+@pages-goto ( n^ -- )
+	#01 SUB ;pg/a STA
+	( the walk position: offset 0 )
+	#0000 ;pg/lo STA2
+	#00 ;pg/hi STA
+	&walk
+		;pg/a LDA #00 EQU ?&at-page
+		( one page counted without painting )
+		#0000 ;lay/paint STA2
+		;pg/lo LDA2 ;pg/hi LDA2 layout-run
+		SWP2 ;pg/lo STA2
+		;pg/hi STA2
+		;pg/a LDA #01 SUB ;pg/a STA
+		( the walk hit the end ? clamp at the last page )
+		;pg/lo LDA2 ;pg/hi LDA2
+		;doc/size-lo LDA2 ;doc/size-hi LDA2
+		o32-eq ?&at-page
+		!&walk
+	&at-page
+		;pg/lo LDA2 ;page/cur-lo STA2
+		;pg/hi LDA ;page/cur-hi STA
+		paint-view
+	JMP2r

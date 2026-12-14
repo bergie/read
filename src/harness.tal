@@ -1,0 +1,209 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( main.tal — read: the paginated reader ROM. Boot: metadata, theme,
+  the front-end probe (a zero-width Screen host runs the console),
+  geometry, vectors and the first paint. Console arguments carry the
+  document path; stdin streams land in a later slice. Input routing
+  in acts.tal, page movement in pages.tal, the document model in
+  doc.tal, the block scanner in layout.tal + inline.tal, link
+  hitboxes in links.tal, painting in paint.tal. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|80 @Controller &vector $2 &button $1 &key $1
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|c0 @DateTime &year $2 &month $1 &day $1 &hour $1 &minute $1 &second $1 &dotw $1 &doty $2 &pad $4 &iso $10
+
+|0100
+@on-reset ( -> )
+	theme/load
+	#01 ;front-end STA
+	.Screen/width DEI2 ;sys/w STA2
+	.Screen/height DEI2 ;sys/h STA2
+	view-setup
+	#15 .Screen/auto DEO
+	( the harness path: /tmp/test-doc.md )
+	;hpath ;path-buf #0010 mem-cpy
+	#000a ;path/len STA2
+	doc-load
+BRK
+
+@hpath "sample.md 00
+	&con-mode
+		#02 ;front-end STA
+		;on-console .Console/vector DEO2
+BRK
+
+( -- : geometry from the device size: two cell margins, 8x16 cells )
+@view-setup ( -- )
+	( the width in cells: two margin cells )
+	;sys/w LDA2 #0008 DIV2 #0002 SUB2
+	( clamp: 20..66 columns )
+	DUP2 #0014 LTH2 ?&c-min
+	DUP2 #0042 GTH2 ?&c-max
+	!&c-store
+	&c-min
+		#0014
+		!&c-store
+	&c-max
+		#0042
+	&c-store
+	;view/cols STA2
+	( x0: half the leftover margin, in cells )
+	;sys/w LDA2 #0008 DIV2 ;view/cols LDA2 SUB2
+	#0002 DIV2
+	;view/x0 STA2
+	( the height in rows: header and indicator stay clear )
+	;sys/h LDA2 #0010 DIV2 #0002 SUB2
+	( clamp: at least one row )
+	DUP2 #0001 LTH2 ?&r-min
+	!&r-store
+	&r-min
+		#0001
+	&r-store
+	( the row count is a short; keep the low byte only )
+	NIP
+	;view/rows STA
+	( the top cell row of the content: one row down )
+	#0001 ;view/y0 STA2
+	JMP2r
+
+( -- : open the path buffer's document and bring the page state up )
+@doc-load ( -- )
+	doc-open ?&ok
+		( v1: the console front-end has no painter yet — the toast
+		  marks the failure either way )
+		"Cannot 20 "open 20 "the 20 "document toast-show
+		JMP2r
+	&ok
+		;dbg LDA #10 ORA ;dbg STA
+		( the page state starts at the top )
+		#0001 ;page/ord STA2
+		#0000 ;page/cur-lo STA2
+		#00 ;page/cur-hi STA
+		#0000 ;page/total STA2
+		#0000 ;page/next-lo STA2
+		#00 ;page/next-hi STA
+		#0000 ;rg/n STA2
+		;dbg LDA #20 ORA ;dbg STA
+		page-count
+		;page/total STA2
+		( repaint )
+		;front-end LDA #01 EQU ?&gui
+		JMP2r
+		&gui
+			paint-view
+	JMP2r
+
+( -- : the console vector. Types 2 and 3 carry argument bytes toward
+  the path buffer, 4 ends them; type 1 is stdin, ignored for now. )
+@on-console ( -> )
+	.Console/type DEI
+	DUP #02 EQU ?&arg
+	DUP #03 EQU ?&finalize
+	DUP #04 EQU ?&finalize
+	DUP #01 EQU ?&stdin
+	&drop
+		POP
+		JMP2r
+	&stdin
+		POP
+		( v1: a stream with no path is a later slice — the console
+		  front-end's state machine takes it over )
+		JMP2r
+	&arg
+		( append one byte to the path buffer )
+		POP
+		.Console/read DEI
+		;path-buf ;path/len LDA2 ADD2
+		STA
+		;path/len LDA2 INC2 ;path/len STA2
+		JMP2r
+	&finalize
+		POP
+		( one load per run: the loaded bit is doc/open )
+		;doc/open LDA #00 EQU ?&load
+		JMP2r
+		&load
+			doc-load
+	JMP2r
+
+( -- : the screen vector: the dirty-gated repaint, HIG §4.1 )
+@on-screen ( -> )
+	;page/dirty LDA #00 EQU ?&quiet
+	#00 ;page/dirty STA
+	paint-view
+	&quiet
+BRK
+
+( -- : the controller vector: keys route through acts, buttons page )
+@on-controller ( -> )
+	.Controller/key DEI
+	DUP #00 NEQ ?&key
+	POP
+	.Controller/button DEI
+	acts-button
+	!&paint
+	&key
+		acts-key
+	&paint
+		( the console front-end has no frame vector: it repaints
+		  synchronously )
+		;front-end LDA #02 EQU ?&sync
+BRK
+	&sync
+		#00 ;page/dirty STA
+		paint-view
+BRK
+
+( -- : the mouse vector: a click over a hitbox activates its link )
+@on-mouse ( -> )
+	.Mouse/state DEI
+	#01 NEQ ?&done
+	.Mouse/x DEI2
+	.Mouse/y DEI2
+	link-hit-find
+	DUP #ff EQU ?&miss
+	link-activate
+	!&done
+	&miss
+		POP
+	&done
+BRK
+
+@front-end $1
+
+( Varvara metadata, volvelle format: version byte, then name, author,
+  date and description as NUL-terminated strings, then a count of
+  tagged short fields — 56 Varvara degree, 57 Volvelle platform degree,
+  58 utility bundle degree, 83 = 24x24 2bpp chr app icon, a0 manifest )
+@meta
+	00
+	"Reader 00
+	"bergie 00
+	"2026-12-07 00
+	"Paginated 20 "reader 00
+	03
+	56 004f ( Varvara 79K )
+	57 0064 ( Volvelle platform 100K )
+	58 005a ( utility bundle degree, 90K — SPEC_VERSION )
+	00 ( field-list terminator )
+
+
+( include chain: the shared library, then every module, in
+  dependency order )
+~vendor/volvelle-lib/theme.tal
+~src/markdown.tal
+~src/util.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/links.tal
+~src/pages.tal
+~src/acts.tal
+~src/paint.tal
+~src/lib/font.tal
+~src/vars.tal

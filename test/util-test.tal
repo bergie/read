@@ -1,0 +1,70 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( util-test.tal — the util module's 32-bit offset arithmetic and the
+  FNV-1a 64-bit hash, against known vectors. Runs under the vendored
+  tap harness: uxncli build/util-test.rom )
+
+|0100
+	tap-init
+	( o32-add: 0 + 0x1234 = 0x00001234 )
+	#0000 #0000 #1234 o32-add
+	#0000 EQU2 STH #1234 EQU2 STHr AND ;m-add tap-ok
+	( o32-add with carry: 0x8000 + 0x8000 = 0x00010000 )
+	#8000 #0000 #8000 o32-add
+	#0001 EQU2 STH #0000 EQU2 STHr AND ;m-carry tap-ok
+	( o32-sub with borrow: 0 - 1 = 0xffffffff )
+	#0000 #0000 #0001 o32-sub
+	#ffff EQU2 STH #ffff EQU2 STHr AND ;m-borrow tap-ok
+	( o32-lt: 0x00010000 < 0x00020000 )
+	#0000 #0001 #0000 #0002 o32-lt ;m-lt1 tap-ok
+	( o32-lt: 0x00020000 < 0x00010000 is false )
+	#0000 #0002 #0000 #0001 o32-lt
+	#00 EQU ;m-lt2 tap-ok
+	( o32-eq: 0x00020001 == 0x00020001 )
+	#0001 #0002 #0001 #0002 o32-eq ;m-eq tap-ok
+	( o32-zero: 0 )
+	#0000 #0000 o32-zero ;m-zero tap-ok
+	( dec-store: 123 )
+	#007b ;fmt-a dec-store
+	#03 EQU ;m-dec3 tap-ok
+	( dec-store: 65535 )
+	#ffff ;fmt-b dec-store
+	#05 EQU ;m-dec5 tap-ok
+	( str-eq roundtrip through mem-cpy )
+	;dec3-str ;fmt-a #0003 mem-cpy
+	;fmt-a ;dec3-str str-eq ;m-cpy tap-ok
+	( fnv-1a 64: the offset basis = 0xcbf29ce484222325 )
+	fnv-reset
+	;fnv LDA2 #cbf2 EQU2
+	;fnv #0002 ADD2 LDA2 #9ce4 EQU2 AND ;m-fnv0 tap-ok
+	( fnv over "hello" = 0xa430d84680aabd0b )
+	fnv-reset
+	;hello-str #0005 fnv-buf
+	;fnv LDA2 #a430 EQU2
+	;fnv #0002 ADD2 LDA2 #d846 EQU2 AND
+	;fnv #0004 ADD2 LDA2 #80aa EQU2
+	AND
+	;fnv #0006 ADD2 LDA2 #bd0b EQU2 AND ;m-fnvh tap-ok
+	tap-done
+BRK
+
+@m-add "o32-add 00
+@m-carry "o32-add-carry 00
+@m-borrow "o32-sub-borrow 00
+@m-lt1 "o32-lt-hi 00
+@m-lt2 "o32-lt-false 00
+@m-eq "o32-eq 00
+@m-zero "o32-zero 00
+@m-dec3 "dec-store-123 00
+@m-dec5 "dec-store-65535 00
+@m-cpy "mem-cpy-str-eq 00
+@m-fnv0 "fnv-reset 00
+@m-fnvh "fnv-hello 00
+
+@hello-str "hello 00
+@dec3-str "123 00
+
+( the chain: the module code, then the tap harness, then the
+ register file and statics )
+~src/util.tal
+~vendor/tap/tap.tal
+~src/vars.tal

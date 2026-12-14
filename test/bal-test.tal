@@ -1,0 +1,127 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( bal-test.tal — the stack balance of every routine in the layout
+  pipeline, one tap-mark/tap-check pair per call. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	( geometry + a one-line synthetic doc )
+	#0026 ;view/cols STA2
+	#0d ;view/rows STA
+	#0001 ;view/x0 STA2
+	#0001 ;view/y0 STA2
+	;t-doc ;docwin #0015 mem-cpy
+	#0015 ;doc/wlen STA2
+	#0015 ;doc/size-lo STA2
+	#00 ;doc/size-hi STA
+	#0000 ;doc/ws-lo STA2
+	#00 ;doc/ws-hi STA
+	#01 ;doc/open STA
+
+	( the walk state: a fresh word boundary per call )
+	#00 ;lay/x STA
+	#00 ;lay/y STA
+	#00 ;lay/w STA
+	#00 ;inl/state STA
+
+	( one plain byte )
+	tap-mark
+	#50 inline-byte
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	( a separator byte: flushes the word )
+	tap-mark
+	#20 inline-sep
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	( the cell-step cursor )
+	tap-mark
+	lay-cstep
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	( the walk cursor )
+	tap-mark
+	lay-step
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	( doc-peek: two shorts in, one byte out )
+	tap-mark
+	#0000 #0000 doc-peek
+	#01 tap-check
+	POP
+	tap-mark
+	#00 tap-check
+	( one cell through the painter, measure mode )
+	#0000 ;lay/paint STA2
+	tap-mark
+	#50 #00 lay-cell
+	#00 tap-check
+	( a fresh word put )
+	tap-mark
+	#61 #00 inline-put-st
+	#00 tap-check
+	( the composite routines: each followed by a clean-depth probe )
+	tap-mark
+	inline-flush
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	tap-mark
+	inline-newline
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	tap-mark
+	inline-reset
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	tap-mark
+	lay-row
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	tap-mark
+	lay-tstep
+	#00 tap-check
+	tap-mark
+	#00 tap-check
+	( the full layout walk over the synthetic doc )
+	#0000 ;lay/paint STA2
+	#0000 ;lay/n STA2
+	tap-mark
+	#0000 #0000 layout-run
+	#04 tap-check
+	;tmp/b STA2
+	;tmp/a STA2
+	tap-done
+BRK
+
+@m-cstep "cstep 00
+@m-step "step 00
+@m-peek "doc-peek 00
+@m-cell "lay-cell 00
+@m-put "inline-put-st 00
+@t-doc "Plain 20 "markdown 20 "test. 00
+
+~src/util.tal
+~src/markdown.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/links.tal
+~src/acts.tal
+~src/paint.tal
+~src/pages.tal
+~src/lib/font.tal
+~vendor/tap/tap.tal
+~src/vars.tal

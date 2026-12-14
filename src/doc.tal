@@ -1,0 +1,208 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( doc.tal — the document model: a 32 KB sliding window over the open
+  file, 32-bit byte offsets, and the open-time full pass that measures
+  the size and computes the FNV-1a 64-bit doc hash. The File device has
+  no seek at the pinned VM revision, so the window slides in 4 KB steps
+  while reads stay sequential, and backward or far jumps reopen the file
+  and re-read forward to the 32 KB-aligned chunk base — reader.md's
+  lookbehind/lookahead split realized as one window. The doc hash pass
+  caps at 64 KB per util.tal's cycle budget; larger files hash a
+  prefix, which degrades annotation fast paths to the anchor-search
+  fallback. Scratch: the doc/a..e block — nothing may hold it across a
+  doc call. )
+
+@doc/a $2 ( parked offset lo ) @doc/b $2 ( parked offset hi )
+@doc/c $2 @doc/d $2 @doc/e $2
+
+( -- : open the document at path-buf/path-len. Leaves ok and sets
+  doc/open, doc/err; on success the window covers offset 0 and doc/size
+  and doc/hash hold the measured facts. )
+@doc-open ( -- ok^ )
+	#00 ;doc/open STA
+	#00 ;doc/err STA
+	#0000 ;doc/wlen STA2
+	#0000 ;doc/ws-lo STA2
+	#00 ;doc/ws-hi STA
+	#01 ;doc/cont STA
+	( the stat: a missing file stats as ! padding, a directory as - )
+	;path-buf .File1/name DEO2
+	#0004 .File1/length DEO2
+	#5000 .File1/stat DEO2
+	#5000 LDA
+	DUP #21 EQU ?&fail
+	DUP #2d EQU ?&fail
+	POP
+	( the measure pass: read 0x8000 chunks, hash each, slide forward
+	  in 0x4000 steps until a short read ends the file )
+	fnv-reset
+	#0000 ;doc/size-lo STA2
+	#0000 ;doc/size-hi STA2
+	&pass
+		#8000 .File1/length DEO2
+		;docwin .File1/read DEO2
+		.File1/success DEI2
+		DUP2 #0000 EQU2 ?&done
+		( hash the first min(n, 64) bytes — doc_hash is a v1 prefix
+		  identity for annotation staleness; full coverage belongs to
+		  the host's Content-SHA256 ledger key )
+		;tmp/a STA2
+		#0040 ;doc/size-lo LDA2 SUB2
+		;tmp/a LDA2 OVR2 LTH2 ?&take-n
+		( the cap binds: hash the remaining window )
+		;docwin SWP2 fnv-buf
+		!&pass-size
+		&take-n
+			;tmp/a LDA2
+			;docwin SWP2 fnv-buf
+		&pass-size
+		( size += n )
+		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
+		o32-add
+		;doc/size-hi STA2 ;doc/size-lo STA2
+		.File1/success DEI2 DUP2 ;doc/wlen STA2
+		( full chunk ? slide and continue )
+		#8000 LTH2 ?&done
+		;docwin #4000 ADD2 ;docwin #4000 mem-cpy
+		#4000 .File1/length DEO2
+		;docwin #4000 ADD2 .File1/read DEO2
+		.File1/success DEI2
+		( the hash cap: past 64 bytes the prefix hash stands )
+		;doc/size-lo LDA2 #0040 LTH2
+		;doc/size-hi LDA #00 EQU
+		AND ?&hash2
+		!&slide-size
+		&hash2
+			;docwin #4000 ADD2 SWP2 fnv-buf
+		&slide-size
+		( size += n )
+		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
+		o32-add
+		;doc/size-hi STA2 ;doc/size-lo STA2
+		( wlen = wlen - 0x4000 + n, ws += 0x4000 )
+		;doc/wlen LDA2 #4000 SUB2 .File1/success DEI2 ADD2
+		;doc/wlen STA2
+		;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #4000 o32-add
+		;doc/ws-hi STA2 ;doc/ws-lo STA2
+		( the cursor continues when the slide read filled up )
+		.File1/success DEI2 #4000 EQU2 ;doc/cont STA
+		.File1/success DEI2 #4000 LTH2 ?&done
+		!&pass
+	&done
+	#01 ;doc/open STA
+	( a multi-chunk file leaves the window at the tail — reposition
+	  to the start )
+	;doc/size-hi LDA #00 NEQ ?&repos
+	;doc/size-lo LDA2 #8000 GTH2 #00 EQU ?&ready
+	&repos
+	#0000 #0000 doc-ensure
+	&ready
+	#01
+	JMP2r
+	&fail
+		POP
+		#01 ;doc/err STA
+		#00
+	JMP2r
+
+( lo* hi* -- : make sure the window covers the offset. Slide forward
+  in 4 KB steps when the read cursor is already at the window end;
+  reopen and re-read forward to the 32 KB-aligned chunk base otherwise. )
+@doc-ensure ( lo* hi* -- )
+	;doc/b STA2
+	;doc/a STA2
+	( in-window fast path: the hi delta is 0 or 1 and the wrapped
+	  lo difference sits below wlen )
+	;doc/b LDA ;doc/ws-hi LDA SUB
+	DUP #01 GTH ?&reload
+	DUP #00 EQU ?&same
+	( delta 1 )
+	POP
+	;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
+	;doc/wlen LDA2 LTH2 ?&ok
+	!&reload
+	&same
+		POP
+		;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
+		;doc/wlen LDA2 LTH2 ?&ok
+		!&reload
+	&ok
+	JMP2r
+	&reload
+	( slide path: the cursor continues and the target chunk is the
+	  next one )
+	;doc/cont LDA #00 EQU ?&reopen
+	;doc/wlen LDA2 #8000 EQU2 #00 EQU ?&reopen
+	( base = off & 0x8000-aligned, parked for the compare )
+	;doc/a LDA2 #8000 AND2 ;doc/c STA2
+	;doc/b LDA #00 SWP ;doc/d STA2
+	( next = ws + 0x8000, carry when ws-lo has its top bit )
+	;doc/ws-lo LDA2 #8000 ADD2 ;doc/e STA2
+	;doc/ws-lo LDA2 #8000 AND2 #0000 NEQ2 #00 SWP
+	;doc/ws-hi LDA ADD
+	;doc/e INC2 STA
+	;doc/c LDA2 ;doc/e LDA2 EQU2 #00 EQU ?&reopen
+	;doc/d LDA2 NIP ;doc/e INC2 LDA NEQ ?&reopen
+	( slide: keep the 16 KB tail, read the next 16 KB )
+	;docwin #4000 ADD2 ;docwin #4000 mem-cpy
+	#4000 .File1/length DEO2
+	;docwin #4000 ADD2 .File1/read DEO2
+	( wlen = wlen - 0x4000 + n )
+	;doc/wlen LDA2 #4000 SUB2
+	.File1/success DEI2 ADD2
+	;doc/wlen STA2
+	( ws += 0x4000 )
+	;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #4000 o32-add
+	;doc/ws-hi STA2 ;doc/ws-lo STA2
+	( the cursor continues when the slide read filled up )
+	.File1/success DEI2 #4000 EQU2 ;doc/cont STA
+	JMP2r
+	&reopen
+	( base = off with the low 15 bits masked off )
+	;doc/a LDA2 #8000 AND2 ;doc/c STA2
+	;doc/b LDA #00 SWP ;doc/d STA2
+	( discard reads down to the chunk base )
+	&skip
+		;doc/c LDA2 ;doc/d LDA2 o32-zero ?&skip-done
+		#8000 .File1/length DEO2
+		;docwin .File1/read DEO2
+		.File1/success DEI2 #0000 EQU2 ?&skip-done
+		( rem -= 0x8000 )
+		;doc/c LDA2 ;doc/d LDA2 #8000 o32-sub
+		;doc/d STA2 ;doc/c STA2
+		!&skip
+	&skip-done
+	#8000 .File1/length DEO2
+	;docwin .File1/read DEO2
+	.File1/success DEI2 DUP2 ;doc/wlen STA2
+	#8000 EQU2 ;doc/cont STA
+	( ws = base )
+	;doc/c LDA2 ;doc/ws-lo STA2
+	;doc/d LDA ;doc/ws-hi STA
+	JMP2r
+
+( lo* hi* -- b^ : the document byte at the offset; 0 at or past the
+  end and on an empty file. The offset parks in doc/a..b so the EOF
+  check cannot eat the arguments. )
+@doc-peek ( lo* hi* -- b^ )
+	;doc/b STA2
+	;doc/a STA2
+	( past the end ? blank — this guard also keeps doc-ensure from
+	  ever chasing an offset the file does not have )
+	;doc/a LDA2 ;doc/b LDA2
+	;doc/size-lo LDA2 ;doc/size-hi LDA2
+	o32-lt ?&have
+	#00
+	JMP2r
+	&have
+	( empty window ? blank )
+	;doc/wlen LDA2 #0000 EQU2 ?&blank
+	( re-push the parked offset for the ensure: lo first, hi on top )
+	;doc/a LDA2 ;doc/b LDA2
+	doc-ensure
+	( idx = off-lo - ws-lo, wrapped )
+	;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
+	;docwin ADD2 LDA
+	JMP2r
+	&blank
+		#00
+	JMP2r

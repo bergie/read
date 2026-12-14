@@ -1,0 +1,80 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( lay-test.tal — the layout pipeline over a synthetic doc: the doc
+  model is bypassed by planting text straight into the window, so the
+  File device never runs. The measure pass must walk to the end and
+  page-count must report one page. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	( the geometry: the harness's 320x240 view — 38 cols, 13 rows,
+  one margin cell around )
+	#0026 ;view/cols STA2
+	#0d ;view/rows STA
+	#0001 ;view/x0 STA2
+	#0001 ;view/y0 STA2
+	( the synthetic doc: two paragraphs, 38 bytes )
+	;t-doc ;docwin #0026 mem-cpy
+	#0026 ;doc/wlen STA2
+	#0026 ;doc/size-lo STA2
+	#00 ;doc/size-hi STA
+	#0000 ;doc/ws-lo STA2
+	#00 ;doc/ws-hi STA
+	#01 ;doc/open STA
+	( lay-cstep: the cell cursor advances cleanly, no carry leaks )
+	#0000 ;lay/clo STA2
+	#0000 ;lay/chi STA2
+	tap-mark
+	lay-cstep lay-cstep lay-cstep
+	;lay/clo LDA2 ;tmp/c STA2
+	;lay/chi LDA2 ;tmp/d STA2
+	#00 tap-check
+	;tmp/c LDA2 #0003 ;m-cstep-lo tap-is
+	;tmp/d LDA2 #0000 ;m-cstep-hi tap-is
+	( the measure pass: no painter )
+	#0000 ;lay/paint STA2
+	#0000 ;lay/n STA2
+	tap-mark
+	#0000 #0000 layout-run
+	#04 tap-check
+	( the return: elo under ehi — park into tmp, lo first )
+	;tmp/b STA2
+	;tmp/a STA2
+	( the walk reached the file end ? )
+	;tmp/a LDA2 ;doc/size-lo LDA2 ;m-eqlo tap-is
+	;tmp/b LDA2 ;doc/size-hi LDA2 ;m-eqhi tap-is
+	( the page counter counts the one page )
+	tap-mark
+	page-count
+	;tmp/c STA2
+	#01 tap-check
+	;tmp/c LDA2 #0001 ;m-count tap-is
+	tap-done
+BRK
+
+@m-eqlo "run 20 "ends 20 "at 20 "size 20 "lo 00
+@m-eqhi "run 20 "ends 20 "at 20 "size 20 "hi 00
+@m-count "page-count 20 "is 20 "one 00
+@m-cstep-lo "cstep 20 "clo 00
+@m-cstep-hi "cstep 20 "chi 00
+@t-doc "Plain 20 "markdown 20 "test. 0a "Second 20 "paragraph. 00
+
+( the chain: the module code, then the tap harness, then the register
+  file and statics tap links into )
+~src/util.tal
+~src/markdown.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/links.tal
+~src/acts.tal
+~src/paint.tal
+~src/pages.tal
+~src/lib/font.tal
+~vendor/tap/tap.tal
+~src/vars.tal

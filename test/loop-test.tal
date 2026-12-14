@@ -1,0 +1,67 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( loop-test.tal — the layout-run's loop balance, iteration by
+  iteration: each mark/check pair brackets one loop step. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	tap-mark
+	#00 tap-check
+	( geometry + the doc )
+	#0026 ;view/cols STA2
+	#0d ;view/rows STA
+	#0001 ;view/x0 STA2
+	#0001 ;view/y0 STA2
+	tap-mark
+	#00 tap-check
+	;t-doc ;docwin #0005 mem-cpy
+	#0005 ;doc/wlen STA2
+	#0005 ;doc/size-lo STA2
+	#00 ;doc/size-hi STA
+	#0000 ;doc/ws-lo STA2
+	#00 ;doc/ws-hi STA
+	#01 ;doc/open STA
+	tap-mark
+	#00 tap-check
+
+	#0000 ;lay/paint STA2
+	#0000 ;lay/n STA2
+	tap-mark
+	#0000 #0000 layout-run
+	#04 tap-check
+	;tmp/b STA2
+	;tmp/a STA2
+	( the end offsets == the size ? )
+	;tmp/a LDA2 #0005 ;m-lo tap-is
+	;tmp/b LDA2 #0000 ;m-hi tap-is
+	tap-mark
+	#00 tap-check
+	( the walk cursor advanced five )
+	;lay/plo LDA2 #0005 ;m-plo tap-is
+	tap-mark
+	#00 tap-check
+	tap-done
+BRK
+
+@m-lo "ends 20 "at 20 "five 00
+@m-hi "hi 20 "zero 00
+@m-plo "plo 20 "five 00
+@t-doc "Plain 00
+
+~src/util.tal
+~src/markdown.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/links.tal
+~src/acts.tal
+~src/paint.tal
+~src/pages.tal
+~src/lib/font.tal
+~vendor/tap/tap.tal
+~src/vars.tal

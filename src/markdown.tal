@@ -1,0 +1,23 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( markdown.tal — the shared Markdown facts the scanner needs. v1
+  carries the word-boundary predicate; heading detection, fences,
+  rules and lists live in layout.tal's block scanner, and the ToC and
+  ledger harvesting grow here in their slices. )
+
+( b^ -- f^ : is this byte a word boundary for autolink detection ?
+  Word characters are alphanumerics; everything else is a boundary. )
+@md-bound ( b^ -- f^ )
+	DUP #30 LTH ?&yes
+	DUP #3a LTH ?&no     ( 0-9 )
+	DUP #41 LTH ?&yes
+	DUP #5b LTH ?&no     ( A-Z )
+	DUP #61 LTH ?&yes
+	DUP #7b LTH ?&no     ( a-z )
+	&yes
+		POP
+		#01
+	JMP2r
+	&no
+		POP
+		#00
+	JMP2r

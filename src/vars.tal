@@ -1,0 +1,80 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( vars.tal — the reader's register file and static RAM map.
+  reader.md section 5.1 places the variables on the zero page; the real
+  placement is a fixed block at 0x2f00, group symbol @read — the same
+  documented deviation the editor makes (its register file lives at
+  0x2f00 too): the Varvara device page occupies 0x0000-0x00ff and the
+  zero page would fragment the register file across the device labels.
+
+  Offsets are ( lo-short hi-short ) pairs unless marked otherwise.
+
+  Static regions (fixed RAM):
+    0x3000  page history ring   512 x 4 bytes (lo, hi shorts)
+    0x3800  document stack      the link / drawer return stack
+    0x3c00  hitbox table        64 x 12 bytes (x, y, w, kind, target
+                                arena offset, target len)
+    0x4800  span overlay table  64 x 8 bytes (start off32, end off32)
+                                — search matches, highlights and the
+                                active selection share one mechanism
+    0x4b00  provenance ledger   parsed Key: value fields of the open
+                                document's header block
+    0x5000  io stage            one File read window for the chunk
+                                walks (url.tsv, search, ToC)
+    0x5400  path buffer         the open document's path (256 bytes)
+    0x5500  prompt / pattern    search pattern + prompt line
+    0x5580  formatting bufs     decimal + toast staging
+    0x5600  spool stage         fetch-job staging (512 bytes)
+    0x6000  document window     32 KB sliding window (reader.md asks
+                                40 KB at 0x6000; the window is 32 KB so
+                                the chunk base is 0x8000-aligned — the
+                                File device has no seek, and the aligned
+                                base makes the slide math a mask. The
+                                lookbehind/lookahead split of section
+                                5.1 is realized as this one window with
+                                a 4 KB slide granularity; see doc.tal.) )
+
+|2f00
+@read $1
+@dbg $1 ( the flow accumulator: OR-sets one bit per checkpoint )
+@dbg2 $1 ( a second accumulator for inner flow )
+@dbg3 $1 ( a third accumulator for the flush cell loop )
+@dbg4 $1 ( a step accumulator: distinct bit per lay-cell step )
+@dbg5 $1 ( a fifth accumulator for the wrap tail )
+@dbg6 $1 ( a sixth accumulator for the url-peek paths )
+@dbg7 $1 ( a seventh accumulator for the inline state machine )
+@sys $2 &w $2 &h $2
+@view $2 &cols $2 &rows $1 &x0 $2 &y0 $2
+@doc $1 &ws-lo $2 &ws-hi $2 &wlen $2
+&size-lo $2 &size-hi $2
+&hash $8
+&cont $1 &open $1 &err $1
+@page $1 &cur-lo $2 &cur-hi $2
+&end-lo $2 &end-hi $2
+&next-lo $2 &next-hi $2
+&ord $2 &total $2 &dirty $1
+@toast $1 &n $1
+@prompt $1 &n $1
+@pat $1 &n $1
+@con $1 &mode $1 &cols $2 &rows $2
+@path $1 &len $2
+@tmp $1 &a $2 &b $2 &c $2 &d $2 &e $2 &f $2
+&g $2 &h $2 &i $2 &j $2 &k $2 &l $2
+&m $2 &n $2 &o $2 &p $2
+
+( -- static regions -- )
+@theme/polar $1 @theme/user-pol $1 @theme/user $6
+|3000 @ring $800
+|3800 @docstack $400
+|3c00 @hitbox $300
+|3f00 @link-arena $900
+|4800 @spans $300
+|4b00 @ledger $500
+|5000 @io-stage $200
+|5400 @path-buf $100
+|5500 @pat-buf $40
+|5540 @prompt-buf $40
+|5580 @fmt-a $18
+|5598 @fmt-b $18
+|55b0 @toast-buf $50
+|5600 @spool-buf $200
+|6000 @docwin $8000

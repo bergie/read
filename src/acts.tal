@@ -1,0 +1,106 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( acts.tal — the key dispatch: page turns, exit, focus activation and
+  the feature stubs that toasts until their slice lands. Keys reach
+  here from the controller vector; the console front-end feeds the
+  same routine in its own slice. )
+
+@m-no-doc "No 20 "document 00
+@m-end "End 20 "of 20 "document 00
+@m-start "Start 20 "of 20 "document 00
+@m-search "Search 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-links "Link 20 "listings 20 "land 20 "in 20 "a 20 "later 20 "slice 00
+@m-info "Document 20 "info 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-toc "Table 20 "of 20 "contents 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-goto "Goto 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-help "Space 20 "forward 2c 20 "b 20 "back 2c 20 "q 20 "quit 00
+@m-plumb "Plumbing 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-anchor "Anchor 20 "targets 20 "land 20 "in 20 "a 20 "later 20 "slice 00
+@m-cannot "Cannot 20 "open 20 "the 20 "document 00
+
+@acts-key ( k^ -- )
+	DUP #20 EQU ?&next      ( space )
+	DUP #6e EQU ?&next      ( n )
+	DUP #62 EQU ?&prev      ( b )
+	DUP #0d EQU ?&enter     ( enter: follow the focused link )
+	DUP #71 EQU ?&quit      ( q )
+	DUP #1b EQU ?&esc
+	DUP #2f EQU ?&search    ( / )
+	DUP #6c EQU ?&links     ( l )
+	DUP #69 EQU ?&info      ( i )
+	DUP #74 EQU ?&toc       ( t )
+	DUP #67 EQU ?&goto      ( g )
+	DUP #3f EQU ?&help      ( ? )
+	DUP #23 EQU ?&plumb     ( # )
+	POP
+	JMP2r
+	&next
+		POP
+		pages-next
+		JMP2r
+	&prev
+		POP
+		pages-prev
+		JMP2r
+	&quit
+		POP
+		#80 .System/state DEO
+		JMP2r
+	&esc
+		POP
+		( clear the focus and the toast )
+		#ff ;link/focus STA
+		#00 ;toast/n STA
+		paint-view
+		JMP2r
+	&enter
+		POP
+		;link/focus LDA #ff NEQ ?&ent-act
+		JMP2r
+		&ent-act
+			;link/focus LDA link-activate
+			JMP2r
+	&search
+		POP
+		;m-search str-len toast-show
+		JMP2r
+	&links
+		POP
+		;m-links str-len toast-show
+		JMP2r
+	&info
+		POP
+		;m-info str-len toast-show
+		JMP2r
+	&toc
+		POP
+		;m-toc str-len toast-show
+		JMP2r
+	&goto
+		POP
+		;m-goto str-len toast-show
+		JMP2r
+	&help
+		POP
+		;m-help str-len toast-show
+		JMP2r
+	&plumb
+		POP
+		;m-plumb str-len toast-show
+		JMP2r
+
+( b^ -- : controller buttons — the arrows page, the rest fall through )
+@acts-button ( b^ -- )
+	DUP #10 AND ?&up
+	DUP #20 AND ?&down
+	DUP #40 AND ?&up
+	DUP #80 AND ?&down
+	POP
+	JMP2r
+	&up
+		POP
+		pages-prev
+		JMP2r
+	&down
+		POP
+		pages-next
+	JMP2r
