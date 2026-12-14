@@ -52,7 +52,7 @@
 	tap-mark
 	page-count
 	;tmp/c STA2
-	#01 tap-check
+	#00 tap-check
 	;tmp/c LDA2 #0001 ;m-count tap-is
 	tap-done
 BRK

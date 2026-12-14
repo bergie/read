@@ -442,8 +442,8 @@
 			!&loop
 
 	&table
-		POP
-		( a table row renders verbatim in the code style )
+		( a table row renders verbatim in the code style; the pipe
+		  byte flows on into the content stream as a cell )
 		#04 ;lay/style STA
 		#00 ;lay/bol STA
 		#00 ;lay/lastblank STA

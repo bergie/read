@@ -44,8 +44,11 @@
 		DUP2 #0000 EQU2 ?&done
 		( hash the first min(n, 64) bytes — doc_hash is a v1 prefix
 		  identity for annotation staleness; full coverage belongs to
-		  the host's Content-SHA256 ledger key )
+		  the host's Content-SHA256 ledger key. The cap only applies
+		  while the size is under 64: past it the prefix stands )
 		;tmp/a STA2
+		;doc/size-hi LDA #00 NEQ ?&pass-size
+		;doc/size-lo LDA2 #0040 LTH2 #00 EQU ?&pass-size
 		#0040 ;doc/size-lo LDA2 SUB2
 		;tmp/a LDA2 OVR2 LTH2 ?&take-n
 		( the cap binds: hash the remaining window )
@@ -157,9 +160,11 @@
 	.File1/success DEI2 #4000 EQU2 ;doc/cont STA
 	JMP2r
 	&reopen
-	( base = off with the low 15 bits masked off )
+	( base = off with the low 15 bits masked off; re-open the file
+	  so the read cursor returns to 0 before discarding reads )
 	;doc/a LDA2 #8000 AND2 ;doc/c STA2
 	;doc/b LDA #00 SWP ;doc/d STA2
+	;path-buf .File1/name DEO2
 	( discard reads down to the chunk base )
 	&skip
 		;doc/c LDA2 ;doc/d LDA2 o32-zero ?&skip-done

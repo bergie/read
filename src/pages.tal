@@ -9,24 +9,24 @@
 @rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
 
 ( -- n : the document's page count in the current geometry )
-@page-count ( -- n^ )
+( -- n^ : estimate the page total from one first-page walk. The
+  reader.md 5.3 pagination is lazy (forward layout per page turn), so
+  the upfront full-document scan the count used to do is O(pages) and
+  stalls the load on long-form text; the span of page one drives an
+  integer estimate instead. )
+@page-count ( -- n* )
 	#0000 ;lay/paint STA2
-	#0000 ;lay/n STA2
-	( the first page's walk starts at the document top )
 	#0000 #0000 layout-run
-	&count
-		( park the page's end, count it )
-		SWP2 ;lay/l1 STA2
-		;lay/l2 STA2
-		;lay/n LDA2 INC2 ;lay/n STA2
-		( the next page starts at the end: walk again from there )
-		;lay/l1 LDA2 ;lay/l2 LDA2
-		layout-run
-		( the next end sits short of the file size ? )
-		;lay/l1 LDA2 ;lay/l2 LDA2
-		;doc/size-lo LDA2 ;doc/size-hi LDA2
-		o32-lt ?&count
-		;lay/n LDA2
+	( span = the walk's end, the start is zero: the low half rides
+	  in tmp/d, the high half is dropped — a first-page span never
+	  crosses the 32 KB window )
+	SWP2 ;tmp/d STA2
+	POP2
+	( M = (0xffff / span) * size-hi + (size-lo / span) )
+	#ffff ;tmp/d LDA2 DIV2 ;tmp/e STA2
+	;doc/size-hi LDA #00 SWP ;tmp/e LDA2 MUL2
+	;doc/size-lo LDA2 ;tmp/d LDA2 DIV2
+	ADD2
 	JMP2r
 
 ( lo* hi* -- : push a page start onto the ring, capped at 512 entries )

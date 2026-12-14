@@ -71,9 +71,11 @@
 
 ( -- strings and numbers -- )
 
-( s* -- n^ : NUL-terminated string length. The cursor and the
-  count live in tmp/e..f so the byte compares never touch a short. )
-@str-len ( s* -- n^ )
+( s* -- s* n^ : NUL-terminated string length with the pointer
+  preserved, matching the toast-show ( str* len^ -- ) pattern. The
+  cursor and the count live in tmp/e..f so the byte compares never
+  touch a short. )
+@str-len ( s* -- s* n^ )
 	;tmp/e STA2
 	#00 ;tmp/f STA
 	&loop
@@ -83,6 +85,7 @@
 		;tmp/f LDA INC ;tmp/f STA
 		!&loop
 	&done
+		;tmp/e LDA2
 		;tmp/f LDA
 	JMP2r
 

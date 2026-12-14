@@ -25,13 +25,16 @@
 	.Screen/height DEI2 ;sys/h STA2
 	view-setup
 	#15 .Screen/auto DEO
+	;on-screen .Screen/vector DEO2
+	;on-controller .Controller/vector DEO2
+	;on-console .Console/vector DEO2
 	( the harness path: /tmp/test-doc.md )
 	;hpath ;path-buf #0010 mem-cpy
-	#000a ;path/len STA2
+	#0008 ;path/len STA2
 	doc-load
 BRK
 
-@hpath "sample.md 00
+@hpath "SPEC.md 00
 	&con-mode
 		#02 ;front-end STA
 		;on-console .Console/vector DEO2
@@ -76,7 +79,7 @@ BRK
 	doc-open ?&ok
 		( v1: the console front-end has no painter yet — the toast
 		  marks the failure either way )
-		"Cannot 20 "open 20 "the 20 "document toast-show
+		;m-cannot str-len toast-show
 		JMP2r
 	&ok
 		( the page state starts at the top )
