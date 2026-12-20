@@ -66,7 +66,7 @@
 
 ( lo* hi* -- f^ : 1 when the offset is zero )
 @o32-zero ( lo* hi* -- f^ )
-	SWP2 ORA #00 EQU
+	ORA2 #0000 EQU2
 	JMP2r
 
 ( -- strings and numbers -- )

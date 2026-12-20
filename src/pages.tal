@@ -54,17 +54,22 @@
 		  the address under the loaded value: SWP2 puts the value back
 		  on top — STA2 pops the address from the stack top )
 		DUP2 ;rg/p LDA2 SWP2 STA2
-		INC2 ;rg/q LDA2 SWP2 STA2
+		#0002 ADD2 ;rg/q LDA2 SWP2 STA2
 		;rg/n LDA2 INC2 ;rg/n STA2
 	JMP2r
 
-( -- ok^ : pop the ring; the entry lands in rg/r (lo) and rg/s (hi) )
+( -- ok^ : pop the ring; the entry lands in rg/r (lo) and rg/s (hi).
+  One entry per pop: the top of the ring is the page before the
+  current one. The hi word rides in rg/s as a byte — the low byte of
+  the entry's hi short. )
 @ring-pop ( -- ok^ )
 	;rg/n LDA2 #0000 EQU2 ?&empty
-	;rg/n LDA2 #0002 SUB2 ;rg/n STA2
-	;ring ;rg/n LDA2 #00 SWP #0004 MUL2 ADD2
-	LDA2 ;rg/r STA2
-	INC2 LDA ;rg/s STA
+	;rg/n LDA2 #0001 SUB2 ;rg/n STA2
+	( the count is already a short: a #00 SWP here would leak its hi
+	  byte and the ADD2 would lose the ring base )
+	;ring ;rg/n LDA2 #0004 MUL2 ADD2
+	DUP2 LDA2 ;rg/r STA2
+	#0003 ADD2 LDA ;rg/s STA
 	#01
 	JMP2r
 	&empty
@@ -103,7 +108,15 @@
 	JMP2r
 	&from-ring
 		;rg/r LDA2 ;page/cur-lo STA2
-		;rg/s LDA ;page/cur-hi STA
+		;rg/s LDA #00 SWP ;page/cur-hi STA2
+		( the indicator follows the popped page )
+		;page/ord LDA2 #0001 SUB2
+		DUP2 #0000 LTH2 ?&ord-floor
+		;page/ord STA2
+		!&ord-done
+		&ord-floor
+			POP2 #0001 ;page/ord STA2
+		&ord-done
 		paint-view
 		JMP2r
 	&start

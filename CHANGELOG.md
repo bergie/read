@@ -56,6 +56,15 @@ release yet, so everything lives under Unreleased.
   clobbered by the walk's own `o32-lt`; it now estimates from two
   first pages' spans with walk-safe temps, giving ~200 for a 216-page
   spec.
+- Page-up rendered the first page: `ring-push` advanced the entry
+  pointer by one byte (`INC2`) instead of two, so the hi short
+  overlapped and zeroed the lo short's low byte, and `ring-pop`'s
+  `#00 SWP` after an `LDA2` leaked the hi byte out of the entry
+  address computation (losing the ring base), double-decremented the
+  count and read the hi word's high byte. One entry is popped per
+  turn now, and the page indicator follows the popped page.
+- `o32-zero` OR-ed the wrong bytes of its two shorts (`SWP2 ORA #00
+  EQU`), leaking three of its four argument bytes into every caller.
 - `front-end` overlapped `pc/ga`'s second byte, so the first paint
   clobbered it to 0x80 and the load never painted page 1; it moved to
   0x2ed2.
