@@ -10,9 +10,7 @@
 @gfx-under
 	0000 0000 0000 0000 0000 0000 0000 ff00
 
-@title-buf $1e @title/len $1
-@pc/c $1 @pc/st $1 @pc/f $1 @pc/i $1 @pc/j $1 @pc/k $1
-@pc/y $2 @pc/l2 $2 @pc/xx $2 @pc/yy $2 @pc/ga $2
+( title-buf and the pc scratch live in vars.tal's register file )
 
 ( -- : the title from the path's basename into title-buf )
 @paint-title ( -- )

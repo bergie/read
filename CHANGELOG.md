@@ -23,6 +23,42 @@ release yet, so everything lives under Unreleased.
 
 ### Fixed
 
+- Long-document paging corrupted the ROM itself: every module's
+  zero-page scratch (`@lay/*`, `@inl/*`, `@rg/*`, `@fnv`, `@doc/a..e`,
+  `@pc/*`, `@front-end`) was declared without a pad, so the assembler
+  allocated it wherever the write pointer happened to be — inside ROM
+  code. The layout pass then overwrote `doc.tal`/`util.tal` code and
+  the ring counters lived inside `acts.tal`'s code. All module scratch
+  now lives in vars.tal's register file with explicit addresses in the
+  free band 0x2700-0x2eff.
+- `ring-push` stored the ring entry address as the value and the page
+  start as the address (`DUP2 ;rg/p LDA2 STA2` pops the value short as
+  the destination), scattering ring pointers through ROM; the stores
+  now `SWP2` before each `STA2`.
+- `doc-open`'s measure pass read `.File1/success` for the hash-cap
+  guard and never consumed the value, leaking a short per slide; the
+  cap branch now reads the port itself.
+- `doc-ensure`'s in-window fast path trusted a wrapped `SUB2`: an
+  offset below the window start computed a large positive difference
+  that looked in-window, so the reposition after a multi-chunk open
+  "succeeded" with a window that did not cover the document start.
+  The compare is now guarded by a real `off-lo < ws-lo` check, and the
+  hi-word delta compares the actual low bytes of the hi words
+  (`;doc/b LDA` reads a `$2` var's high byte — Uxn stores shorts
+  big-endian — so every byte access to a 32-bit component var now
+  addresses the low byte explicitly).
+- `doc-ensure`'s reopen path assigned `ws` from `doc/c`, which the
+  skip loop had just consumed down to zero, sending later slides to
+  the wrong file region and doc-peek into phantom EOFs (the white
+  pages); the chunk base is recomputed from the parked offset.
+- `page-count`'s estimate dropped the size high word (`;doc/size-hi
+  LDA` reads zero for values under 0x100) and its span scratch was
+  clobbered by the walk's own `o32-lt`; it now estimates from two
+  first pages' spans with walk-safe temps, giving ~200 for a 216-page
+  spec.
+- `front-end` overlapped `pc/ga`'s second byte, so the first paint
+  clobbered it to 0x80 and the load never painted page 1; it moved to
+  0x2ed2.
 - Inline code spans: the opening backtick was consumed by the fence scan,
   which also emitted the lookahead byte as a phantom cell and left the
   code style engaged from the *closing* backtick onward — code spans

@@ -198,11 +198,8 @@
   doc hashing is capped at 64 KB (doc.tal); URL and anchor ids are
   short strings. Scratch blocks live below. )
 
-@fnv $8
-@fnv-t $8 ( the <<40 term )
-@fnv-s $8 ( the running x<<b term )
-@fnv-a $8 ( the x*0x1b3 accumulator )
-@dec-scratch $6
+
+( the fnv and decimal scratch live in vars.tal's register file )
 
 ( -- : reset the hash state to the 64-bit offset basis
   0xcbf29ce484222325, most significant word first )

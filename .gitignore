@@ -2,3 +2,4 @@ build/
 rom/
 toolchain/
 edit.state
+.DS_Store

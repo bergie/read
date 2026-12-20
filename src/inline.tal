@@ -8,12 +8,9 @@
   a link word registers its hitbox when the flush sees the pending
   target captured into inl/tmp. )
 
-@inl/state $1 ( 0 plain, 1 label, 2 target, 3 img-label, 5 url )
-@inl/em $1 @inl/emp $1
-@inl/tmp $50 ( the captured target staging )
-@inl/tn $1 ( the capture length )
-@inl/pending $1 ( a target waits: the next link-styled flush registers )
-@inl/i $1 ( the scan and emit cursor )
+
+( the inl scratch lives in vars.tal's register file, inl/tmp in its
+  static band )
 
 ( -- : reset the inline state for a new page )
 @inline-reset ( -- )

@@ -11,8 +11,8 @@
   fallback. Scratch: the doc/a..e block — nothing may hold it across a
   doc call. )
 
-@doc/a $2 ( parked offset lo ) @doc/b $2 ( parked offset hi )
-@doc/c $2 @doc/d $2 @doc/e $2
+
+( doc/a..e, the parked offsets, live in vars.tal's register file )
 
 ( -- : open the document at path-buf/path-len. Leaves ok and sets
   doc/open, doc/err; on success the window covers offset 0 and doc/size
@@ -22,7 +22,7 @@
 	#00 ;doc/err STA
 	#0000 ;doc/wlen STA2
 	#0000 ;doc/ws-lo STA2
-	#00 ;doc/ws-hi STA
+	#0000 ;doc/ws-hi STA2
 	#01 ;doc/cont STA
 	( the stat: a missing file stats as ! padding, a directory as - )
 	;path-buf .File1/name DEO2
@@ -47,7 +47,7 @@
 		  the host's Content-SHA256 ledger key. The cap only applies
 		  while the size is under 64: past it the prefix stands )
 		;tmp/a STA2
-		;doc/size-hi LDA #00 NEQ ?&pass-size
+		;doc/size-hi LDA2 #0000 NEQ2 ?&pass-size
 		;doc/size-lo LDA2 #0040 LTH2 #00 EQU ?&pass-size
 		#0040 ;doc/size-lo LDA2 SUB2
 		;tmp/a LDA2 OVR2 LTH2 ?&take-n
@@ -68,14 +68,15 @@
 		;docwin #4000 ADD2 ;docwin #4000 mem-cpy
 		#4000 .File1/length DEO2
 		;docwin #4000 ADD2 .File1/read DEO2
-		.File1/success DEI2
-		( the hash cap: past 64 bytes the prefix hash stands )
+		( the hash cap: past 64 bytes the prefix hash stands; the
+		  slide read's success travels in tmp — a first DEI2 here would
+		  leak a short every slide when the cap branch is skipped )
 		;doc/size-lo LDA2 #0040 LTH2
-		;doc/size-hi LDA #00 EQU
+		;doc/size-hi LDA2 #0000 EQU2
 		AND ?&hash2
 		!&slide-size
 		&hash2
-			;docwin #4000 ADD2 SWP2 fnv-buf
+			;docwin #4000 ADD2 .File1/success DEI2 fnv-buf
 		&slide-size
 		( size += n )
 		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
@@ -94,7 +95,7 @@
 	#01 ;doc/open STA
 	( a multi-chunk file leaves the window at the tail — reposition
 	  to the start )
-	;doc/size-hi LDA #00 NEQ ?&repos
+	;doc/size-hi LDA2 #0000 NEQ2 ?&repos
 	;doc/size-lo LDA2 #8000 GTH2 #00 EQU ?&ready
 	&repos
 	#0000 #0000 doc-ensure
@@ -113,18 +114,24 @@
 @doc-ensure ( lo* hi* -- )
 	;doc/b STA2
 	;doc/a STA2
-	( in-window fast path: the hi delta is 0 or 1 and the wrapped
-	  lo difference sits below wlen )
-	;doc/b LDA ;doc/ws-hi LDA SUB
+	( in-window fast path: the hi delta is 0 or 1 and the offset sits
+	  at or above the window start — a wrapped SUB2 would lie about an
+	  offset below ws, so the lo compare is guarded by a real one )
+	;doc/b INC LDA ;doc/ws-hi INC LDA SUB
 	DUP #01 GTH ?&reload
 	DUP #00 EQU ?&same
-	( delta 1 )
+	( delta 1: in the window only when off-lo is below ws-lo — the
+	  0x10000 span then carries the wrapped difference into range )
 	POP
-	;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
-	;doc/wlen LDA2 LTH2 ?&ok
+	;doc/a LDA2 ;doc/ws-lo LDA2 LTH2 ?&d1
 	!&reload
+	&d1
+		;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
+		;doc/wlen LDA2 LTH2 ?&ok
+		!&reload
 	&same
 		POP
+		;doc/a LDA2 ;doc/ws-lo LDA2 LTH2 ?&reload
 		;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
 		;doc/wlen LDA2 LTH2 ?&ok
 		!&reload
@@ -137,11 +144,11 @@
 	;doc/wlen LDA2 #8000 EQU2 #00 EQU ?&reopen
 	( base = off & 0x8000-aligned, parked for the compare )
 	;doc/a LDA2 #8000 AND2 ;doc/c STA2
-	;doc/b LDA #00 SWP ;doc/d STA2
+	;doc/b INC LDA #00 SWP ;doc/d STA2
 	( next = ws + 0x8000, carry when ws-lo has its top bit )
 	;doc/ws-lo LDA2 #8000 ADD2 ;doc/e STA2
 	;doc/ws-lo LDA2 #8000 AND2 #0000 NEQ2 #00 SWP
-	;doc/ws-hi LDA ADD
+	;doc/ws-hi INC LDA ADD
 	;doc/e INC2 STA
 	;doc/c LDA2 ;doc/e LDA2 EQU2 #00 EQU ?&reopen
 	;doc/d LDA2 NIP ;doc/e INC2 LDA NEQ ?&reopen
@@ -160,10 +167,12 @@
 	.File1/success DEI2 #4000 EQU2 ;doc/cont STA
 	JMP2r
 	&reopen
-	( base = off with the low 15 bits masked off; re-open the file
-	  so the read cursor returns to 0 before discarding reads )
+	( base = off with the low 15 bits masked off, split into c/d as
+	  the 32-bit skip countdown: lo from off-lo & 0x8000, hi from the
+	  offset's hi word. Re-open the file so the read cursor returns
+	  to 0 before the discard reads. )
 	;doc/a LDA2 #8000 AND2 ;doc/c STA2
-	;doc/b LDA #00 SWP ;doc/d STA2
+	;doc/b INC LDA #00 SWP ;doc/d STA2
 	;path-buf .File1/name DEO2
 	( discard reads down to the chunk base )
 	&skip
@@ -180,9 +189,10 @@
 	;docwin .File1/read DEO2
 	.File1/success DEI2 DUP2 ;doc/wlen STA2
 	#8000 EQU2 ;doc/cont STA
-	( ws = base )
-	;doc/c LDA2 ;doc/ws-lo STA2
-	;doc/d LDA ;doc/ws-hi STA
+	( ws = the chunk base, recomputed — the skip loop consumed the
+	  parked countdown in doc/c..d, and doc/a..b still hold the offset )
+	;doc/a LDA2 #8000 AND2 ;doc/ws-lo STA2
+	;doc/b INC LDA ;doc/ws-hi INC STA
 	JMP2r
 
 ( lo* hi* -- b^ : the document byte at the offset; 0 at or past the

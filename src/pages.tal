@@ -3,10 +3,8 @@
   indicator, turning forward through the page history ring, turning
   back through the ring or, when it is empty, the paragraph-aligned
   walk-back over the sliding window, and jumping straight to a page
-  number by replaying the layout. )
-
-@pg/a $1 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
-@rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
+  number by replaying the layout. The pg/rg scratch lives in vars.tal's
+  register file. )
 
 ( -- n : the document's page count in the current geometry )
 ( -- n^ : estimate the page total from one first-page walk. The
@@ -17,15 +15,30 @@
 @page-count ( -- n* )
 	#0000 ;lay/paint STA2
 	#0000 #0000 layout-run
-	( span = the walk's end, the start is zero: the low half rides
-	  in tmp/d, the high half is dropped — a first-page span never
-	  crosses the 32 KB window )
-	SWP2 ;tmp/d STA2
+	( span1 = the walk's end, low half only — the first page never
+	  crosses the 64 KB boundary; the hi half is dropped. tmp/n stays
+	  clear of o32-*, add-64, shl-64, mem-cpy and fnv-buf, which the
+	  walk clobbers. )
 	POP2
+	;tmp/n STA2
+	( the second page's span is the better divisor: the first page
+	  carries the title and the ToC and runs long )
+	;tmp/n LDA2 #0000 layout-run
+	POP2
+	( span2 = end2 - end1, low halves; a second walk that added
+	  nothing (a one-page doc) leaves span2 at zero — fall back to span1 )
+	;tmp/n LDA2 SUB2
+	DUP2 #0000 EQU2 ?&span1
+	!&math
+	&span1
+		POP2
+		;tmp/n LDA2
+	&math
+	;tmp/n STA2
 	( M = (0xffff / span) * size-hi + (size-lo / span) )
-	#ffff ;tmp/d LDA2 DIV2 ;tmp/e STA2
-	;doc/size-hi LDA #00 SWP ;tmp/e LDA2 MUL2
-	;doc/size-lo LDA2 ;tmp/d LDA2 DIV2
+	#ffff ;tmp/n LDA2 DIV2 ;tmp/e STA2
+	;doc/size-hi INC LDA #00 SWP ;tmp/e LDA2 MUL2
+	;doc/size-lo LDA2 ;tmp/n LDA2 DIV2
 	ADD2
 	JMP2r
 
@@ -37,10 +50,11 @@
 	JMP2r
 	&room
 		;ring ;rg/n LDA2 #0004 MUL2 ADD2
-		( the entry: lo at +0, hi at +2 )
-		DUP2 ;rg/p LDA2 STA2
-		DUP2 INC2 ;rg/q LDA2 STA2
-		POP2
+		( the entry: lo at +0, hi at +2. DUP2 leaves a spare copy of
+		  the address under the loaded value: SWP2 puts the value back
+		  on top — STA2 pops the address from the stack top )
+		DUP2 ;rg/p LDA2 SWP2 STA2
+		INC2 ;rg/q LDA2 SWP2 STA2
 		;rg/n LDA2 INC2 ;rg/n STA2
 	JMP2r
 
@@ -103,7 +117,7 @@
   start to the nearest paragraph break before the old page start )
 @pages-prev-4k ( -- )
 	( the candidate: cur - 0x8000, clamped at 0 )
-	;page/cur-hi LDA #00 EQU ?&maybe-zero
+	;page/cur-hi INC LDA #00 EQU ?&maybe-zero
 	;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 o32-sub
 	!&cand
 	&maybe-zero
@@ -140,7 +154,7 @@
 			  carries )
 			;doc/ws-lo LDA2 ;pg/lo LDA2 ADD2
 			;page/cur-lo STA2
-			;doc/ws-hi LDA ;page/cur-hi STA
+			;doc/ws-hi INC LDA ;page/cur-hi INC STA
 	JMP2r
 
 ( n^ -- : jump to the 1-based page number by replaying the layout )
@@ -148,7 +162,7 @@
 	#01 SUB ;pg/a STA
 	( the walk position: offset 0 )
 	#0000 ;pg/lo STA2
-	#00 ;pg/hi STA
+	#0000 ;pg/hi STA2
 	&walk
 		;pg/a LDA #00 EQU ?&at-page
 		( one page counted without painting )
@@ -164,6 +178,6 @@
 		!&walk
 	&at-page
 		;pg/lo LDA2 ;page/cur-lo STA2
-		;pg/hi LDA ;page/cur-hi STA
+		;pg/hi INC LDA ;page/cur-hi INC STA
 		paint-view
 	JMP2r

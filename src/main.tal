@@ -90,10 +90,10 @@ BRK
 		( the page state starts at the top )
 		#0001 ;page/ord STA2
 		#0000 ;page/cur-lo STA2
-		#00 ;page/cur-hi STA
+		#0000 ;page/cur-hi STA2
 		#0000 ;page/total STA2
 		#0000 ;page/next-lo STA2
-		#00 ;page/next-hi STA
+		#0000 ;page/next-hi STA2
 		#0000 ;rg/n STA2
 		page-count
 		;page/total STA2
@@ -180,7 +180,7 @@ BRK
 	&done
 BRK
 
-@front-end $1
+( front-end lives in vars.tal's register file )
 
 ( Varvara metadata, volvelle format: version byte, then name, author,
   date and description as NUL-terminated strings, then a count of

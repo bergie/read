@@ -33,6 +33,45 @@
                                 5.1 is realized as this one window with
                                 a 4 KB slide granularity; see doc.tal.) )
 
+|2700 @lay-word $60 @lay-wstyle $60
+|2800 @inl/tmp $50 ( the captured target staging )
+|2860 @title-buf $1e
+|2e00 @fnv $8
+@fnv-t $8 ( the <<40 term )
+@fnv-s $8 ( the running x<<b term )
+@fnv-a $8 ( the x*0x1b3 accumulator )
+@dec-scratch $6
+|2e30 @doc/a $2 ( parked offset lo ) @doc/b $2 ( parked offset hi )
+@doc/c $2 @doc/d $2 @doc/e $2
+|2e40 @lay/x $1 @lay/y $1 @lay/style $1 @lay/w $1
+@lay/plo $2 @lay/phi $2
+@lay/wlo $2 @lay/whi $2
+@lay/clo $2 @lay/chi $2
+@lay/bol $1 @lay/lastblank $1 @lay/stop $1
+@lay/fence $1 @lay/dn $1 @lay/sx $1 @lay/rs $1
+@lay/paint $2
+@lay/l1 $2 @lay/l2 $2
+@lay/s1 $2 @lay/s2 $2
+@lay/buf-b $1 @lay/buf-st $1
+@lay/n $2 ( the page counter scratch )
+|2e70 @span/n $1
+@span/p $2 @span/q $2 @span/a $2
+@span/e1 $2 @span/e2 $2 @span/i $1
+|2e80 @inl/state $1 ( 0 plain, 1 label, 2 target, 3 img-label, 5 url )
+@inl/em $1 @inl/emp $1
+@inl/tn $1 ( the capture length )
+@inl/pending $1 ( a target waits: the next link-styled flush registers )
+@inl/i $1 ( the scan and emit cursor )
+|2e90 @link/n $1 @link/focus $1 @link/ptr $2
+@link/a $2 @link/b $2 @link/c $1 @link/d $2 @link/e1 $1
+@link/e2 $2 @link/f $2 @link/g $2 @link/h $1
+|2ea0 @pg/a $1 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
+@rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
+|2ec0 @title/len $1
+@pc/c $1 @pc/st $1 @pc/f $1 @pc/i $1 @pc/j $1 @pc/k $1
+@pc/y $2 @pc/l2 $2 @pc/xx $2 @pc/yy $2 @pc/ga $2
+|2ed2 @front-end $1
+
 |2f00
 @read $1
 @sys $2 &w $2 &h $2

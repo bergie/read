@@ -4,11 +4,8 @@
   target length); activation resolves the target: a bare name or a
   #slug is an internal anchor resolved against the document, anything
   with a scheme is an external URL the host opens through the spool.
-  The mouse finds its hitbox by cell. )
-
-@link/n $1 @link/focus $1 @link/ptr $2
-@link/a $2 @link/b $2 @link/c $1 @link/d $2 @link/e1 $1
-@link/e2 $2 @link/f $2 @link/g $2 @link/h $1
+  The mouse finds its hitbox by cell. The link scratch lives in
+  vars.tal's register file. )
 
 ( -- : clear the hitbox table and the arena for a fresh page )
 @link-reset ( -- )

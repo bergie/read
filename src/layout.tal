@@ -10,21 +10,9 @@
   Scratch: lay/l1..l2 (lookahead) and span/a..e2 must not be held
   across a doc or span call. )
 
-@lay/x $1 @lay/y $1 @lay/style $1 @lay/w $1
-@lay/plo $2 @lay/phi $2
-@lay/wlo $2 @lay/whi $2
-@lay/clo $2 @lay/chi $2
-@lay/bol $1 @lay/lastblank $1 @lay/stop $1
-@lay/fence $1 @lay/dn $1 @lay/sx $1 @lay/rs $1
-@lay/paint $2
-@lay/l1 $2 @lay/l2 $2
-@lay/s1 $2 @lay/s2 $2
-@lay/buf-b $1 @lay/buf-st $1
-@lay/n $2 ( the page counter scratch )
-@lay-word $60 @lay-wstyle $60
-@span/n $1
-@span/p $2 @span/q $2 @span/a $2
-@span/e1 $2 @span/e2 $2 @span/i $1
+
+( the lay scratch, the word buffers and the span registers live in
+  vars.tal's register file )
 
 ( n^ -- : advance the cursor; carries into the high byte on wrap )
 @lay-step ( -- )
