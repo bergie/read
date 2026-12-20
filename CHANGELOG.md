@@ -6,6 +6,17 @@ release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
 
+### Fixed
+
+- Link words rendered as bare underlines: `paint-cell` drew the
+  underline tile with an opaque blend, so the tile's blank rows
+  painted background color over the glyph drawn a moment earlier in
+  the same cell. The underline now uses the transparent blends
+  (5/10/15, riding the cell's ink/muted/accent color) that skip
+  color-0 pixels; the inverted-cell underline uses blend 4 so the
+  paper underline stays visible on the ink fill instead of wiping it
+  and drawing ink-on-ink.
+
 ### Added
 
 - Setext underline headings (`text` followed by a line of `=` renders as a

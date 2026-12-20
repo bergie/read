@@ -128,7 +128,10 @@
 				;gfx-under .Screen/addr DEO2
 				;pc/yy LDA2 .Screen/y DEO2
 				;pc/xx LDA2 .Screen/x DEO2
-				;pc/f LDA #40 ORA
+				( transparent blends 5/10/15: the tile's blank rows must
+				  not paint — an opaque blend here erases the glyph just
+				  drawn above it; color-1 pixels ride to f via 5*f )
+				;pc/f LDA #05 MUL #40 ORA
 				.Screen/sprite DEO
 				JMP2r
 	&invert
@@ -151,7 +154,10 @@
 				;gfx-under .Screen/addr DEO2
 				;pc/yy LDA2 .Screen/y DEO2
 				;pc/xx LDA2 .Screen/x DEO2
-				#41 .Screen/sprite DEO
+				( blend 4: color-1 pixels land on palette 0 — the paper
+				  underline stays visible on the ink fill; the blank rows
+				  land on ink, matching the fill they ride on )
+				#44 .Screen/sprite DEO
 				JMP2r
 
 ( -- : clear the content region, then run the layout with painting )

@@ -30,11 +30,11 @@
 	;on-console .Console/vector DEO2
 	( the harness path: /tmp/test-doc.md )
 	;hpath ;path-buf #0010 mem-cpy
-	#0008 ;path/len STA2
+	#000d ;path/len STA2
 	doc-load
 BRK
 
-@hpath "SPEC.md 00
+@hpath "spec-head.md 00
 	&con-mode
 		#02 ;front-end STA
 		;on-console .Console/vector DEO2
