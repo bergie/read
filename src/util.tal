@@ -69,6 +69,67 @@
 	ORA2 #0000 EQU2
 	JMP2r
 
+( b^ -- n^|ff : one ASCII hex digit — ff when the byte is not hex;
+  the %XX link-escape decoder uses it )
+@hex-nib ( b^ -- n^|ff )
+	DUP #30 LTH ?&hex-no
+	DUP #3a LTH ?&hex-dig
+	DUP #41 LTH ?&hex-no
+	DUP #47 LTH ?&hex-up
+	DUP #61 LTH ?&hex-no
+	DUP #67 LTH ?&hex-no
+	#57 SUB
+	JMP2r
+	&hex-up
+	#37 SUB
+	JMP2r
+	&hex-dig
+	#30 SUB
+	JMP2r
+	&hex-no
+	POP
+	#ff
+	JMP2r
+
+( a* b* n* -- f^ : n-byte equality — the scheme prefix checks.
+  The count rides as a short: a byte park here would eat the high
+  half of the caller's #000n push and compare nothing. )
+@mem-eq ( a* b* n* -- f^ )
+	;tmp/k STA2 ( n )
+	;tmp/l STA2 ( b )
+	;tmp/m STA2 ( a )
+	&me-loop
+		;tmp/k LDA2 #0000 EQU2 ?&me-yes
+		;tmp/m LDA2 LDA ;tmp/l LDA2 LDA NEQ ?&me-no
+		;tmp/m LDA2 INC2 ;tmp/m STA2
+		;tmp/l LDA2 INC2 ;tmp/l STA2
+		;tmp/k LDA2 #0001 SUB2 ;tmp/k STA2
+		!&me-loop
+	&me-yes
+		#01
+	JMP2r
+	&me-no
+		#00
+	JMP2r
+
+( buf* n -- n* : parse n ASCII decimal digits — the argv/open-file
+  cursor and page values. No sign, no separators. )
+@dec-parse ( buf* n -- n* )
+	;tmp/g STA2 ( n )
+	;tmp/h STA2 ( buf )
+	#0000 ;tmp/i STA2 ( acc )
+	&loop
+		;tmp/g LDA2 #0000 EQU2 ?&done
+		;tmp/h LDA2 LDA #30 SUB #00 SWP
+		;tmp/i LDA2 #000a MUL2 ADD2
+		;tmp/i STA2
+		;tmp/h LDA2 INC2 ;tmp/h STA2
+		;tmp/g LDA2 #0001 SUB2 ;tmp/g STA2
+		!&loop
+	&done
+	;tmp/i LDA2
+	JMP2r
+
 ( -- strings and numbers -- )
 
 ( s* -- s* n^ : NUL-terminated string length with the pointer
@@ -76,7 +137,9 @@
   cursor and the count live in tmp/e..f so the byte compares never
   touch a short. )
 @str-len ( s* -- s* n^ )
-	;tmp/e STA2
+	( the caller's pointer stays on the stack; tmp/e walks a copy —
+	  the walk pointer at done is the NUL terminator, not the string )
+	DUP2 ;tmp/e STA2
 	#00 ;tmp/f STA
 	&loop
 		;tmp/e LDA2 LDA
@@ -85,7 +148,6 @@
 		;tmp/f LDA INC ;tmp/f STA
 		!&loop
 	&done
-		;tmp/e LDA2
 		;tmp/f LDA
 	JMP2r
 

@@ -15,6 +15,8 @@
 @m-help "Space 20 "forward 2c 20 "b 20 "back 2c 20 "q 20 "quit 00
 @m-plumb "Plumbing 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
 @m-anchor "Anchor 20 "targets 20 "land 20 "in 20 "a 20 "later 20 "slice 00
+@m-noplumb "[ 20 "NO 20 "PLUMB 20 "] 00
+@m-ds-empty "Document 20 "stack 20 "empty 00
 @m-cannot "Cannot 20 "open 20 "the 20 "document 00
 
 @acts-key ( k^ -- )
@@ -23,6 +25,7 @@
 	DUP #62 EQU ?&prev      ( b )
 	DUP #0d EQU ?&enter     ( enter: follow the focused link )
 	DUP #71 EQU ?&quit      ( q )
+	DUP #08 EQU ?&back      ( Backspace: pop the document stack )
 	DUP #1b EQU ?&esc
 	DUP #2f EQU ?&search    ( / )
 	DUP #6c EQU ?&links     ( l )
@@ -43,8 +46,26 @@
 		JMP2r
 	&quit
 		POP
+		( the exit plumb: to: <return>, defaulting to launcher — the
+		  write fails honestly when no sys/ tree exists; the ROM is
+		  leaving either way )
+		;plumb-ret ;plumb-slug STA2
+		#0000 ;plumb-pathp STA2
+		plumb-send
 		#80 .System/state DEO
 		JMP2r
+	&back
+		POP
+		docstack-pop ?&back-ok
+			;m-ds-empty str-len toast-show
+			JMP2r
+		&back-ok
+			( the popped document reopens and seeks to the parked
+			  offset — the §5.1 cross-document return )
+			doc-load
+			;ds/o-lo LDA2 #00 ;ds/o-hi LDA SWP
+			pages-seek
+			JMP2r
 	&esc
 		POP
 		( clear the focus and the toast )

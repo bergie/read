@@ -22,6 +22,15 @@
 @on-reset ( -> )
 	( theme: the user's .theme when present, else the HIG palette )
 	theme/load
+	( the deep-link state: the counters, the default return slug, and
+	  the document stack — RAM is not assumed zeroed )
+	#0000 ;arg-n STA2
+	#00 ;arg-ct STA
+	#00 ;open-flags STA
+	#00 ;ds/n STA
+	;plumb-def ;plumb-ret #0009 mem-cpy
+	( the host's open request consumes at reset — reader.md §10 )
+	open-consume
 	( the front-end: a host without a Screen device reports width zero )
 	.Screen/width DEI2 #0000 EQU2 ?&con-mode
 	( the screen front-end )
@@ -35,6 +44,17 @@
 	;on-controller .Controller/vector DEO2
 	;on-mouse .Mouse/vector DEO2
 	;on-console .Console/vector DEO2
+	( an open file's path loads now — on wake there are no argument
+	  events; the cursor and page flags ride open-apply )
+	;doc/open LDA #00 EQU ?&open-load
+	!&reset-done
+	&open-load
+		;path/len LDA2 #0000 GTH2 ?&open-go
+		!&reset-done
+		&open-go
+			doc-load
+			open-apply
+	&reset-done
 	( the first paint shows the empty reader; the path arrives later
 	  as console argument events )
 	#01 ;page/dirty STA
@@ -104,13 +124,15 @@ BRK
 			paint-view
 	JMP2r
 
-( -- : the console vector. Types 2 and 3 carry argument bytes toward
-  the path buffer, 4 ends them; type 1 is stdin, ignored for now. )
+( -- : the console vector. Type 2 carries argument bytes into the
+  staging buffer; types 3 and 4 commit an argument (0: the path,
+  1: a +cursor or pPage view request); type 4 ends the arguments and
+  opens the document. Type 1 is stdin, ignored for now. )
 @on-console ( -> )
 	.Console/type DEI
 	DUP #02 EQU ?&arg
-	DUP #03 EQU ?&finalize
-	DUP #04 EQU ?&finalize
+	DUP #03 EQU ?&commit
+	DUP #04 EQU ?&end
 	DUP #01 EQU ?&stdin
 	&drop
 		POP
@@ -121,21 +143,190 @@ BRK
 		  front-end's state machine takes it over )
 		JMP2r
 	&arg
-		( append one byte to the path buffer )
+		( append one byte to the staging buffer at arg-stage[arg-n] )
 		POP
 		.Console/read DEI
-		;path-buf ;path/len LDA2 ADD2
-		STA
-		;path/len LDA2 INC2 ;path/len STA2
+		;arg-stage ;arg-n INC LDA #00 SWP ADD2 STA
+		;arg-n INC LDA INC ;arg-n INC STA
 		JMP2r
-	&finalize
+	&commit
 		POP
+		arg-commit
+		JMP2r
+	&end
+		POP
+		arg-commit
 		( one load per run: the loaded bit is doc/open )
 		;doc/open LDA #00 EQU ?&load
 		JMP2r
 		&load
 			doc-load
+			open-apply
 	JMP2r
+
+( -- : commit one staged argument. Argument 0 is the document path,
+  argument 1 a +cursor or pPage view request; later ones drop. )
+@arg-commit ( -- )
+	;arg-n INC LDA #00 EQU ?&done
+	;arg-ct LDA #00 EQU ?&path
+	;arg-ct LDA #01 EQU ?&view
+	( arguments past the second drop, but the buffer resets )
+	!&reset
+	&path
+		( the stage becomes the path; the open file's path loses )
+		;arg-stage ;path-buf ;arg-n INC LDA #00 SWP mem-cpy
+		;arg-n INC LDA #00 SWP ;path/len STA2
+		!&reset
+	&view
+		( +offset seeks the byte, pN jumps the page; anything else
+		  drops — the first byte decides )
+		;arg-stage LDA #2b EQU ?&cursor
+		;arg-stage LDA #70 EQU ?&page
+		!&reset
+		&cursor
+			;arg-stage INC2 ;arg-n INC LDA #00 SWP #0001 SUB2 dec-parse
+			;open-cur-lo STA2
+			#0000 ;open-cur-hi STA2
+			;open-flags LDA #02 ORA ;open-flags STA
+			!&reset
+		&page
+			;arg-stage INC2 ;arg-n INC LDA #00 SWP #0001 SUB2 dec-parse
+			;open-page STA2
+			;open-flags LDA #04 ORA ;open-flags STA
+		&reset
+		#00 ;arg-n INC STA
+		;arg-ct LDA INC ;arg-ct STA
+	&done
+	JMP2r
+
+( -- : apply the deep-link view request — the cursor seek wins over
+  the page jump; both ride the lazy forward pagination )
+@open-apply ( -- )
+	;open-flags LDA #02 AND ?&seek
+	;open-flags LDA #04 AND ?&goto
+	JMP2r
+	&seek
+		;open-cur-lo LDA2 ;open-cur-hi LDA2
+		pages-seek
+		JMP2r
+	&goto
+		;open-page LDA2 NIP pages-goto
+	JMP2r
+
+( -- : consume the host-written open file at reset (reader.md §10):
+  read it, parse its keys, delete it. Absent on bare Varvara — skip. )
+@open-consume ( -- )
+	;open-name .File1/name DEO2
+	#0200 .File1/length DEO2
+	;io-stage .File1/read DEO2
+	.File1/success DEI2
+	DUP2 #0000 EQU2 ?&done
+	( the stage is NUL-terminated for the parser )
+	#00 ;io-stage ADD2 STA
+	open-parse
+	( consumed: the file goes away )
+	.File1/delete DEO
+	&done
+	POP2
+	( the default return slug, unless the request carried one )
+	;plumb-ret LDA #00 EQU ?&def
+	JMP2r
+	&def
+		;plumb-def ;plumb-ret #0009 mem-cpy
+	JMP2r
+
+( -- : parse the staged open request: key:value lines, the host's
+  no-space form tolerated with space. path feeds path-buf (argv still
+  wins later), cursor/page feed the flags, return feeds the exit
+  plumb; anchor and mode land with their slices. )
+@open-parse ( -- )
+	;io-stage ;tmp/e STA2
+	&line
+		;tmp/e LDA2 LDA #00 EQU ?&done
+		( the key runs to the colon; its start parks in tmp/f )
+		;tmp/e LDA2 ;tmp/f STA2
+		&key
+			;tmp/e LDA2 LDA
+			DUP #3a EQU ?&colon
+			#00 EQU ?&done
+			POP
+			;tmp/e LDA2 INC2 ;tmp/e STA2
+			!&key
+		&colon
+		( copy the key NUL-terminated into open-key, capped at 15 )
+		;tmp/e LDA2 ;tmp/f LDA2 SUB2 ;tmp/g STA2
+		;tmp/g LDA2 #0f GTH ?&k-long
+		;tmp/f LDA2 ;open-key ;tmp/g LDA2 mem-cpy
+		#00 ;open-key ;tmp/g LDA2 ADD2 STA
+		!&k-done
+		&k-long
+			;tmp/f LDA2 ;open-key #000f mem-cpy
+			#00 ;open-key #000f ADD2 STA
+		&k-done
+		( the value: skip the colon and one optional space )
+		;tmp/e LDA2 INC2
+		DUP2 LDA #20 EQU ?&sp
+		;tmp/f STA2
+		!&val
+		&sp
+			INC2 ;tmp/f STA2
+		&val
+		( the value runs to the line end )
+		;tmp/f LDA2 ;tmp/h STA2
+		&vlen
+			;tmp/h LDA2 LDA
+			DUP #0a EQU ?&v-end
+			#00 EQU ?&v-end
+			POP
+			;tmp/h LDA2 INC2 ;tmp/h STA2
+			!&vlen
+		&v-end
+		( value = [tmp/f, tmp/h), length in tmp/g )
+		;tmp/h LDA2 ;tmp/f LDA2 SUB2 ;tmp/g STA2
+		( dispatch )
+		;open-key ;s-path str-eq ?&k-path
+		;open-key ;s-cursor str-eq ?&k-cursor
+		;open-key ;s-page str-eq ?&k-page
+		;open-key ;s-return str-eq ?&k-return
+		!&next
+		&k-path
+			;tmp/f LDA2 ;path-buf ;tmp/g LDA2 mem-cpy
+			;tmp/g LDA2 ;path/len STA2
+			!&next
+		&k-cursor
+			;tmp/f LDA2 ;tmp/g LDA2 dec-parse
+			;open-cur-lo STA2
+			#0000 ;open-cur-hi STA2
+			;open-flags LDA #02 ORA ;open-flags STA
+			!&next
+		&k-page
+			;tmp/f LDA2 ;tmp/g LDA2 dec-parse
+			;open-page STA2
+			;open-flags LDA #04 ORA ;open-flags STA
+			!&next
+		&k-return
+			( the slug caps at nine bytes, NUL-terminated )
+			;tmp/g LDA2 #09 GTH ?&r-long
+			;tmp/f LDA2 ;plumb-ret ;tmp/g LDA2 mem-cpy
+			#00 ;plumb-ret ;tmp/g LDA2 ADD2 STA
+			!&next
+			&r-long
+				;tmp/f LDA2 ;plumb-ret #0009 mem-cpy
+				#00 ;plumb-ret #0009 ADD2 STA
+		&next
+		( the next line: past the value's line end )
+		;tmp/h LDA2 LDA #00 EQU ?&done
+		;tmp/h LDA2 INC2 ;tmp/e STA2
+		!&line
+	&done
+	JMP2r
+
+@s-path "path 00
+@s-cursor "cursor 00
+@s-page "page 00
+@s-return "return 00
+@open-name "open 00
+@plumb-def "launcher 00
 
 ( -- : the screen vector: the dirty-gated repaint, HIG §4.1 )
 @on-screen ( -> )
@@ -204,6 +395,7 @@ BRK
 ~vendor/volvelle-lib/theme.tal
 ~src/markdown.tal
 ~src/util.tal
+~src/plumb.tal
 ~src/doc.tal
 ~src/layout.tal
 ~src/inline.tal

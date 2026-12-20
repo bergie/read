@@ -221,3 +221,60 @@
 	&blank
 		#00
 	JMP2r
+
+( -- the document navigation stack (§5.1, 0x3800): cross-document
+  link origins. Eight entries of (offset 4B, path 124B, NUL); the
+  v1 cap — a full stack refuses further pushes, and paths truncate
+  at 123 bytes, both noted in the CHANGELOG. )
+
+( -- ok^ : park the current document (path-buf + page/cur) for the
+  Backspace return )
+@docstack-push ( -- ok^ )
+	;ds/n LDA #07 GTH ?&ds-full
+	;ds/n LDA #00 SWP #0080 MUL2 ;docstack ADD2
+	( offset: cur-lo at +0, cur-hi at +2 )
+	DUP2 ;page/cur-lo LDA2 SWP2 STA2
+	DUP2 #0002 ADD2 ;page/cur-hi LDA2 SWP2 STA2
+	;doc/c STA2
+	( the path at +4, capped at 123 bytes )
+	;path/len LDA2 #007b GTH2 ?&p-long
+	;path-buf ;doc/c LDA2 #0004 ADD2 ;path/len LDA2 mem-cpy
+	#00 ;doc/c LDA2 #0004 ADD2 ;path/len LDA2 ADD2
+	STA
+	!&bump
+	&p-long
+		;path-buf ;doc/c LDA2 #0004 ADD2 #007b #00 SWP mem-cpy
+		#00 ;doc/c LDA2 #007b ADD2 STA
+	&bump
+	;ds/n LDA INC ;ds/n STA
+	#01
+	JMP2r
+	&ds-full
+		#00
+	JMP2r
+
+( -- ok^ : pop the stack; the path restores into path-buf and the
+  offset parks in ds/o-lo..hi for the caller's pages-seek )
+@docstack-pop ( -- ok^ )
+	;ds/n LDA #00 EQU ?&ds-empty
+	;ds/n LDA #01 SUB ;ds/n STA
+	;ds/n LDA #00 SWP #0080 MUL2 ;docstack ADD2
+	;doc/c STA2
+	;doc/c LDA2 ;ds/o-lo STA2
+	;doc/c LDA2 #0002 ADD2 LDA ;ds/o-hi STA
+	( the path back: str-len preserves the pointer and returns a
+	  byte count — a short store here would eat the pointer's high
+	  byte and the copy length would explode )
+	;doc/c LDA2 #0004 ADD2 str-len
+	;tmp/h STA
+	;path-buf
+	;tmp/h LDA #00 SWP
+	mem-cpy
+	;tmp/h LDA #00 SWP ;path/len STA2
+	#00 ;path-buf ;path/len LDA2 ADD2
+	STA
+	#01
+	JMP2r
+	&ds-empty
+		#00
+	JMP2r

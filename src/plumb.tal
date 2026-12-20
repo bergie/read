@@ -1,0 +1,73 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( plumb.tal — the deep-link outbound contract (reader.md §10, §5.8,
+  §11.8, SPEC.md §2.3): the ROM's sys/plumb control file is a private
+  per-ROM message slot where ONE File write DEO2 carries one complete
+  message — key:value headers, blank line, optional body. The reader
+  sends two shapes: the bare exit plumb to:<return>, and the keyed
+  open request (to:edit + path, the missing notes/ escalation).
+  Scheme targets dispatch verbatim through the bare form. Both
+  builders return ok^ — the write fails honestly on a bare Varvara
+  host where no sys/ tree is mounted, and the caller toasts
+  [ NO PLUMB ] (E5 degrade). Inbound deep links arrive as argv and
+  the host-written open file; main.tal consumes those.
+
+  Scratch discipline: mem-cpy parks in tmp/e..g and str-len in
+  tmp/e..f, so the parked sizes ride in tmp/h and tmp/i — never
+  across a call, only between them. )
+
+( raw headers — no space after the colon, the sys/-tree form )
+@plumb-to 74 6f 3a
+@plumb-path-key 70 61 74 68 3a
+@plumb-path "sys/plumb 00
+@plumb-edit "edit 00
+
+( the outbound message: the slug and the optional path pointer are
+  parked in plumb-slug/plumb-pathp (vars.tal) by the caller — stack
+  arguments through JSI proved fragile — then plumb-send runs )
+
+( -- ok^ : send to:<slug> with the optional path key — the message
+  stages in spool-buf: to:<slug>\n[path:<path>\n]\n )
+@plumb-send ( -- ok^ )
+	( the "to:" header )
+	;plumb-to ;spool-buf #0003 mem-cpy
+	( the slug; str-len parks tmp/e..f, so the len rides in tmp/h )
+	;plumb-slug LDA2 str-len
+	;tmp/h STA
+	;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP mem-cpy
+	( the header-terminating newline at spool+3+len — the val pushes
+	  first, the addr second: STA's order )
+	#0a ;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP ADD2 STA
+	( the optional path key )
+	;plumb-pathp LDA2 #0000 EQU2 ?&nopath
+	( the key's cursor: spool+3+len+1 — parked in tmp/j, which the
+	  mem-cpys never touch: tmp/f holds the parks' dst and dies )
+	;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP INC2 ADD2
+	;tmp/j STA2
+	;plumb-path-key ;tmp/j LDA2 #0005 mem-cpy
+	( the path value; str-len preserves the pointer )
+	;plumb-pathp LDA2 str-len
+	;tmp/i STA
+	;tmp/j LDA2 #0005 ADD2
+	;tmp/i LDA #00 SWP
+	mem-cpy
+	( the path value's newline, then the blank line's own )
+	#0a ;tmp/j LDA2 #0005 ADD2 ;tmp/i LDA #00 SWP ADD2 STA
+	#0a ;tmp/j LDA2 #0005 ADD2 ;tmp/i LDA #00 SWP INC2 ADD2 STA
+	( the length: 11 + slug + path )
+	;tmp/h LDA #00 SWP
+	;tmp/i LDA #00 SWP
+	ADD2
+	#000b ADD2
+	!&put
+	&nopath
+		( the header-terminating newline, then the blank line's own )
+		#0a ;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP ADD2 STA
+		#0a ;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP INC2 ADD2 STA
+		( the length: 5 + slug )
+		;tmp/h LDA #00 SWP #0005 ADD2
+	&put
+		.File1/length DEO2
+		;plumb-path .File1/name DEO2
+		;spool-buf .File1/write DEO2
+		.File1/success DEI2 #0000 GTH2
+	JMP2r

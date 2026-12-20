@@ -186,7 +186,9 @@
 				;pc/i LDA INC ;pc/i STA
 				!&clear-rows
 	&clear-done
-	( the run paints through the layout painter )
+	( the run paints through the layout painter — the hitbox table
+	  and the target arena belong to this page's pass alone )
+	link-reset
 	;paint-cell ;lay/paint STA2
 	;page/cur-lo LDA2 ;page/cur-hi LDA2 layout-run
 	( the run's end is the next page's start )
@@ -326,3 +328,7 @@
 		paint-header
 		paint-bottom
 	JMP2r
+
+( the external-url toast prefix — the §5.8 url.tsv/fetch machinery
+  lands with its slice )
+@url-prefix "URL 3a 20 00

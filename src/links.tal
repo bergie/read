@@ -27,19 +27,23 @@
 	( capacity: the count is a short — read its low byte, or the LDA
 	  sees the always-zero hi byte and the table overflows into the
 	  arena )
-	;link/n INC LDA #3f LTH ?&room
+	;link/n LDA2 #003f LTH2 ?&room
 	JMP2r
 	&room
-		( the arena copy: src, dst, len )
+		( the arena copy: src, dst, len — plus a NUL terminator, so
+		  the §5.8 fragment scan stops at this target's end instead of
+		  walking straight through every target registered after it )
 		;link/d LDA2
 		;link-arena ;link/ptr LDA2 ADD2
 		#00 ;link/e1 LDA
 		mem-cpy
+		#00 ;link-arena ;link/ptr LDA2 ADD2 #00 ;link/e1 LDA ADD2
+		STA
 		( the 12-byte entry: x, y, w, kind, arena offset, length. The
 		  entry address parks in link/g and each store re-derives its
 		  field address — the y at +2 — from the parked copy, never
 		  INC2 (that moves one byte, not one field) )
-		;hitbox ;link/n INC LDA #00 SWP #000c MUL2 ADD2
+		;hitbox ;link/n LDA2 #000c MUL2 ADD2
 		;link/g STA2
 		;link/e2 LDA2 ;link/g LDA2 STA2
 		;link/f LDA2 ;link/g LDA2 #0002 ADD2 STA2
@@ -50,10 +54,10 @@
 		  parked in link/d is not it )
 		;link/ptr LDA2 ;link/g LDA2 #0007 ADD2 STA2
 		;link/e1 LDA ;link/g LDA2 #0009 ADD2 STA
-		( advance the arena and count )
-		;link/ptr LDA2 #00 ;link/e1 LDA ADD2
+		( advance the arena past the copy and its terminator )
+		;link/ptr LDA2 #00 ;link/e1 LDA INC2 ADD2
 		;link/ptr STA2
-		;link/n INC LDA INC ;link/n INC STA
+		;link/n LDA2 INC2 ;link/n STA2
 	JMP2r
 
 ( mx* my* -- id^ : the hitbox under the pointer, ff when none )
@@ -68,7 +72,8 @@
 	;link/e2 STA2
 	#00 ;link/h STA
 	&scan
-		;link/h LDA ;link/n INC LDA LTH ?&test
+		( the count is a short — the byte INC reads its high half )
+		;link/h LDA #00 SWP ;link/n LDA2 LTH2 ?&test
 		#ff
 		JMP2r
 		&test
@@ -78,7 +83,9 @@
 			;link/d LDA2 #0003 ADD2 LDA ;link/f INC LDA EQU ?&col
 			!&next
 			&col
-				( column: x <= cx < x + w, in byte arithmetic )
+				( column: x <= cx < x + w — the guard first, else the
+				  byte subtraction wraps for any column left of x )
+				;link/e2 INC LDA ;link/d LDA2 INC LDA LTH ?&next
 				;link/e2 INC LDA ;link/d LDA2 INC LDA SUB
 				;link/d LDA2 #0005 ADD2 LDA LTH ?&hit
 			&next
@@ -94,7 +101,7 @@
 	  the focus re-reads it after the field walks — an OVR here would
 	  only reach the hitbox literal's bytes, not the id )
 	;link/h STA
-	#00 ;link/h LDA SWP #000c MUL2 ;hitbox ADD2
+	;link/h LDA #00 SWP #000c MUL2 ;hitbox ADD2
 	( the entry address parks in link/g: the arena offset at +7, the
 	  length at +9 — each field read re-derives its address from the
 	  parked pointer )
@@ -106,35 +113,195 @@
 	;link/e1 STA
 	( focus this link and repaint so the emphasis lands )
 	;link/h LDA ;link/focus STA
-	( internal anchors head with #, external urls carry a scheme )
+	( the §5.8 resolution machine: fragment-only, external-url,
+	  verbatim-scheme, relative-path )
 	;link/d LDA2 LDA
 	DUP #23 EQU ?&internal
 	POP
-	!&external
+	( the external-url prefixes: the url.tsv/fetch machinery lands
+	  with its slice — for now the honest toast )
+	;link/d LDA2 ;s-http #0005 mem-eq ?&external
+	;link/d LDA2 ;s-gemini #0007 mem-eq ?&external
+	( any other scheme target dispatches verbatim — §11.8: the host
+	  routes lxmf:, fetch:, bon:, or launches a <name>.rom )
+	;link/d LDA2 ;link/a STA2
+	;link/e1 LDA #00 SWP ;link/e2 STA2
+	&colon
+		;link/e2 LDA2 #0000 EQU2 ?&relative
+		;link/a LDA2 LDA #3a EQU ?&verbatim
+		;link/a LDA2 INC2 ;link/a STA2
+		;link/e2 LDA2 #0001 SUB2 ;link/e2 STA2
+		!&colon
+	&verbatim
+		( the raw target, NUL-terminated, is the to: slug )
+		;link/d LDA2 ;io-stage ;link/e1 LDA #00 SWP mem-cpy
+		#00 ;io-stage ;link/e1 LDA #00 SWP ADD2 STA
+		;io-stage ;plumb-slug STA2
+		#0000 ;plumb-pathp STA2
+		plumb-send ?&v-ok
+			;m-noplumb str-len toast-show
+		&v-ok
+		JMP2r
+	&relative
+		( the fragment: a hash past position 0 splits the jump; the
+		  fragment jump itself rides the ToC slice — the open works )
+		#00 ;link/c STA
+		;link/d LDA2 INC2 ;link/a STA2
+		&fs
+			( DUP keeps the byte alive for the hash check below )
+			;link/a LDA2 LDA
+			DUP #00 EQU ?&fs-done
+			DUP #23 EQU ?&fs-hit
+			POP
+			;link/a LDA2 INC2 ;link/a STA2
+			!&fs
+		&fs-hit
+			POP
+			#01 ;link/c STA
+			!&fs-body
+		&fs-done
+			( the scan's NUL byte rides the jump — drop it )
+			POP
+		&fs-body
+		( the raw path length: scan end minus the target start )
+		;link/a LDA2 ;link/d LDA2 SUB2 ;link/e2 STA2
+		( resolve: the open path's dirname + / + the decoded target,
+		  into io-stage )
+		#0000 ;link/b STA2
+		;path-buf ;link/a STA2
+		&dir
+			( DUP keeps the byte alive for the slash check below )
+			;link/a LDA2 LDA
+			DUP #00 EQU ?&dir-done
+			DUP #2f EQU ?&dir-hit
+			POP
+			;link/a LDA2 INC2 ;link/a STA2
+			!&dir
+		&dir-hit
+			POP
+			;link/a LDA2 ;path-buf SUB2 INC2 ;link/b STA2
+			!&dir-body
+		&dir-done
+			( the scan's NUL byte rides the jump — drop it )
+			POP
+		&dir-body
+		;path-buf ;io-stage ;link/b LDA2 mem-cpy
+		( the decoded target after the prefix, %XX escapes resolved )
+		;io-stage ;link/b LDA2 ADD2 ;link/a STA2
+		;link/d LDA2 ;link/f STA2
+		&dec
+			;link/e2 LDA2 #0000 EQU2 ?&dec-done
+			;link/f LDA2 LDA
+			DUP #25 EQU ?&pct
+			( plain byte — the stack is [val, addr], STA's order )
+			;link/a LDA2 STA
+			;link/a LDA2 INC2 ;link/a STA2
+			;link/f LDA2 INC2 ;link/f STA2
+			;link/e2 LDA2 #0001 SUB2 ;link/e2 STA2
+			!&dec
+		&pct
+			( a % escape needs two more bytes; else the percent is
+			  literal )
+			;link/e2 LDA2 #0003 LTH2 ?&pct-lit
+			( the high nibble )
+			;link/f LDA2 INC2 LDA hex-nib
+			DUP #ff EQU ?&pct-lit
+			;link/b STA
+			( the low nibble )
+			;link/f LDA2 INC2 INC2 LDA hex-nib
+			DUP #ff EQU ?&pct-lit
+			( the byte: hi*16 + lo )
+			;link/b LDA #10 MUL
+			ADD
+			;link/a LDA2 STA
+			;link/a LDA2 INC2 ;link/a STA2
+			( the source advances by three, the length by three )
+			;link/f LDA2 INC2 INC2 INC2 ;link/f STA2
+			;link/e2 LDA2 #0003 SUB2 ;link/e2 STA2
+			!&dec
+		&pct-lit
+			( every entry route carries one dead byte — the percent
+			  itself or a bad nibble — drop it )
+			POP
+			( the literal percent: write it, advance by one )
+			#25 ;link/a LDA2 STA
+			;link/a LDA2 INC2 ;link/a STA2
+			;link/f LDA2 INC2 ;link/f STA2
+			;link/e2 LDA2 #0001 SUB2 ;link/e2 STA2
+			!&dec
+		&dec-done
+			( NUL-terminate; the resolved length parks in link/e2 )
+			;link/a LDA2 ;io-stage SUB2 ;link/e2 STA2
+			#00 ;link/a LDA2 STA
+			( the stat: exists = size > 0 — the '!' fill and the
+			  all-zero "0000" size both count as missing )
+			;io-stage .File1/name DEO2
+			#0004 .File1/length DEO2
+			;io-stage #0100 ADD2 .File1/stat DEO2
+			;io-stage #0100 ADD2 LDA
+			DUP #21 EQU ?&missing2
+			#30 NEQ ?&exists
+			;io-stage #0100 ADD2 INC2 LDA #30 NEQ ?&exists
+			;io-stage #0100 ADD2 #0002 ADD2 LDA #30 NEQ ?&exists
+			;io-stage #0100 ADD2 #0003 ADD2 LDA #30 NEQ ?&exists
+			!&missing
+	&exists
+		( the origin parks for the Backspace return; a full stack
+		  still opens — it just is not returnable )
+		docstack-push
+		POP
+		( the resolved path becomes the open path )
+		;io-stage ;path-buf ;link/e2 LDA2 mem-cpy
+		;link/e2 LDA2 ;path/len STA2
+		doc-load
+		( the fragment jump rides the ToC slice — the open is real )
+		;link/c LDA ?&frag-toast
+		JMP2r
+		&frag-toast
+			;m-anchor str-len toast-show
+		JMP2r
+	&missing2
+		( the DUP'd stat byte rides the jump — drop it )
+		POP
+	&missing
+		( under notes/ ? the edit escalation; else verbatim dispatch )
+		;io-stage ;s-notes #0006 mem-eq ?&escalate
+		( verbatim: the raw target as the to: slug — io-stage's
+		  resolved copy is dead now )
+		;link/d LDA2 ;io-stage ;link/e1 LDA #00 SWP mem-cpy
+		#00 ;io-stage ;link/e1 LDA #00 SWP ADD2 STA
+		;io-stage plumb-send ?&v2-ok
+			;m-noplumb str-len toast-show
+		&v2-ok
+		JMP2r
+		&escalate
+			;plumb-edit ;plumb-slug STA2
+			;io-stage ;plumb-pathp STA2
+			plumb-send ?&e-ok
+				;m-noplumb str-len toast-show
+			&e-ok
+		JMP2r
 	&internal
+		( the heading-slug jump rides the ToC slice )
 		POP
 		;m-anchor str-len toast-show
 		JMP2r
 	&external
-		( the host opens the url: stage it in the spool buffer, then
-		  toast "URL: <target>" )
-		;link/d LDA2
-		;spool-buf
-		#00 ;link/e1 LDA
-		mem-cpy
-		;link/e1 LDA #4a LTH ?&len-ok
-		#4a ;link/e1 STA
-		&len-ok
-		;url-prefix ;toast-buf #0005 mem-cpy
+		( the host fetch machinery lands with its slice: the honest
+		  toast shows the target )
 		;link/d LDA2
 		;toast-buf INC2 INC2 INC2 INC2 INC2
 		#00 ;link/e1 LDA
 		mem-cpy
-		;toast-buf INC2 INC2 INC2 INC2 INC2 #00 ;link/e1 LDA ADD2
+		;url-prefix ;toast-buf #0005 mem-cpy
+		;toast-buf #0005 ADD2 #00 ;link/e1 LDA ADD2
 		;link/f STA2
 		#00 ;link/f LDA2 STA
 		;link/e1 LDA INC INC INC INC INC ;toast/n STA
 		paint-view
 	JMP2r
 
-@url-prefix "URL 3a 20 00
+@s-http 68 74 74 70 3a
+@s-gemini 67 65 6d 69 6e 69 3a
+@s-notes 6e 6f 74 65 73 2f
+

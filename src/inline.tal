@@ -279,8 +279,10 @@
 	#00 ;lay/x STA
 	&wrap-ok
 	( register the hitbox before the run when a target waits and the
-	  word carries link or image styling )
+	  word carries link or image styling — the count-mode walks (page
+	  estimation) never register: the paint pass owns the hitbox table )
 	;inl/pending LDA #00 EQU ?&emit
+	;lay/paint LDA2 #0000 EQU2 ?&clear
 	word-has-link ?&reg
 	!&clear
 	&reg

@@ -54,6 +54,7 @@ BRK
 @t-doc "Plain 00
 
 ~src/util.tal
+~src/plumb.tal
 ~src/markdown.tal
 ~src/doc.tal
 ~src/layout.tal

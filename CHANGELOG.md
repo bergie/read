@@ -6,6 +6,51 @@ release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
 
+### Added
+
+- The deep-link contract (reader.md §5.8, §10, §11.8): activating a link
+  resolves its target — a `#slug` anchors internally (toast stub until the
+  ToC slice), `http:`/`gemini:` toast the URL until the fetch machinery
+  lands, any other scheme dispatches verbatim as the `to:` slug, and a
+  relative path opens against the current document's directory. A relative
+  target under `notes/` that does not exist escalates as the keyed open
+  request `to:edit` + `path:` — one message, one File write to `sys/plumb`;
+  a bare Varvara host without a `sys/` tree toasts `[ NO PLUMB ]` instead.
+  Existing relative targets push the current document onto an eight-entry
+  document stack and open; Backspace pops it and restores the page. `q`
+  exits through the bare exit plumb `to:<return>`, defaulting to
+  `launcher` and overridable by the open request's `return:` key. Inbound
+  deep links arrive as console argv and as the host-written `open` file
+  (consumed and deleted at reset; its `path:`, `cursor:`, `page:` and
+  `return:` keys feed the loader, the seek/jump and the exit slug).
+
+### Fixed
+
+- NUL terminators written after a computed address pushed the address
+  before the value (`#00 SWP STA` inserts the value between the address
+  bytes, so the store's address is `lo<<8` and its value the pointer's
+  high byte) — in `open-consume`/`open-parse` (stage, key and return
+  buffers), the document-stack path copies, `link-add`'s arena separator
+  and the link resolver's slug store. The link resolver's store landed on
+  `plumb-send`'s own code (the cursor's high byte over the `LIT` at
+  0x0e00), executing a corrupted opcode that ended the mouse vector
+  before the `sys/plumb` write — keyed sends staged correctly and never
+  wrote. Every site now pushes the value first, then the address.
+- `link/n` was declared one byte while every call site drives it as a
+  short; `link/focus` shared the counter's only cell, so each focus
+  store reset the hitbox count and later links silently missed (the
+  verbatim dispatch no-op'd after an escalation). The counter is now a
+  real short with the focus byte on its own cell.
+- Hitbox registration ran during `page-count`'s estimation walks and
+  nothing ever reset the table: every render pass appended a full set of
+  duplicate entries (docstack returns showed 12 hitboxes for 3 links)
+  and grew the target arena toward its end. Registration is now
+  paint-mode-only and `paint-page` resets the table and arena per pass.
+- The link resolver's scan and decode routes (`fs-done`, `dir-done`, the
+  missing-stat jump, the `%XX` failure routes) each left one dead byte on
+  the working stack at their merge points, riding into `plumb-send` and
+  the return dispatch; every entry route now drops its byte.
+
 ### Fixed
 
 - Link words rendered as bare underlines: `paint-cell` drew the

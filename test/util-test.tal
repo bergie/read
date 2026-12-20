@@ -66,5 +66,6 @@ BRK
 ( the chain: the module code, then the tap harness, then the
  register file and statics )
 ~src/util.tal
+~src/plumb.tal
 ~vendor/tap/tap.tal
 ~src/vars.tal

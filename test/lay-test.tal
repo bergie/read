@@ -67,6 +67,7 @@ BRK
 ( the chain: the module code, then the tap harness, then the register
   file and statics tap links into )
 ~src/util.tal
+~src/plumb.tal
 ~src/markdown.tal
 ~src/doc.tal
 ~src/layout.tal

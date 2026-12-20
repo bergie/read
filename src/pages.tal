@@ -170,6 +170,42 @@
 			;doc/ws-hi INC LDA ;page/cur-hi INC STA
 	JMP2r
 
+( slo shi -- : bring the view to the page containing the byte offset —
+  the lazy forward walk from the document top, parking each page start;
+  deep links land here at boot, so no jump origin rides the ring )
+@pages-seek ( slo shi -- )
+	( the target parks in pg/c..d )
+	;pg/d STA2
+	;pg/c STA2
+	#0000 ;lay/paint STA2
+	#0000 ;pg/lo STA2
+	#0000 ;pg/hi STA2
+	#0001 ;pg/a STA
+	&walk
+		;pg/lo LDA2 ;pg/hi LDA2 layout-run
+		SWP2 ;pg/e STA2
+		;pg/f STA2
+		( the target sits before this page's end ? it is on this page )
+		;pg/c LDA2 ;pg/d LDA2 ;pg/e LDA2 ;pg/f LDA2
+		o32-lt ?&found
+		( the walk reached the file end ? the target is on the last page )
+		;pg/e LDA2 ;pg/f LDA2
+		;doc/size-lo LDA2 ;doc/size-hi LDA2
+		o32-eq ?&found
+		( next page: the walk start moves to this page's end )
+		;pg/e LDA2 ;pg/lo STA2
+		;pg/f LDA2 ;pg/hi STA2
+		;pg/a LDA INC ;pg/a STA
+		!&walk
+	&found
+		;pg/lo LDA2 ;page/cur-lo STA2
+		;pg/hi INC LDA ;page/cur-hi INC STA
+		;pg/e LDA2 ;page/next-lo STA2
+		;pg/f LDA2 ;page/next-hi STA2
+		;pg/a LDA #00 SWP ;page/ord STA2
+		paint-view
+	JMP2r
+
 ( n^ -- : jump to the 1-based page number by replaying the layout )
 @pages-goto ( n^ -- )
 	#01 SUB ;pg/a STA
