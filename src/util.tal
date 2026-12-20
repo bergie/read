@@ -135,6 +135,9 @@
 	&split
 		;tmp/b LDA2 #0000 EQU2 ?&emit
 		;tmp/b LDA2 #000a DIV2k MUL2 SUB2
+		( the remainder is a short: SWP POP keeps its low byte, or
+		  the STA below leaks the hi byte per digit )
+		SWP POP
 		;dec-scratch ;tmp/c LDA #00 SWP ADD2 STA
 		;tmp/b LDA2 #000a DIV2 ;tmp/b STA2
 		;tmp/c LDA INC ;tmp/c STA

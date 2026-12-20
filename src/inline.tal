@@ -286,7 +286,7 @@
 		;lay/y LDA #00 SWP
 		;lay/w LDA #00 SWP
 		word-kind
-		;inl/tmp #00 ;inl/tn LDA
+		;inl/tmp ;inl/tn LDA
 		link-add
 	&clear
 		#00 ;inl/pending STA

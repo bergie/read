@@ -65,12 +65,13 @@
 |2e90 @link/n $1 @link/focus $1 @link/ptr $2
 @link/a $2 @link/b $2 @link/c $1 @link/d $2 @link/e1 $1
 @link/e2 $2 @link/f $2 @link/g $2 @link/h $1
-|2ea0 @pg/a $1 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
+( the link block is 19 bytes; pg/rg start below it at 0x2eb0 )
+|2eb0 @pg/a $1 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
 @rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
-|2ec0 @title/len $1
+|2ed0 @title/len $1
 @pc/c $1 @pc/st $1 @pc/f $1 @pc/i $1 @pc/j $1 @pc/k $1
 @pc/y $2 @pc/l2 $2 @pc/xx $2 @pc/yy $2 @pc/ga $2
-|2ed2 @front-end $1
+|2ee4 @front-end $1
 
 |2f00
 @read $1

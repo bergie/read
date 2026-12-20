@@ -65,6 +65,20 @@ release yet, so everything lives under Unreleased.
   turn now, and the page indicator follows the popped page.
 - `o32-zero` OR-ed the wrong bytes of its two shorts (`SWP2 ORA #00
   EQU`), leaking three of its four argument bytes into every caller.
+- The register-file bands overlapped: the link block (19 bytes at
+  0x2e90) ran into the pg/rg block at 0x2ea0, so link/f and link/g
+  shared bytes with pg/a and pg/lo; the blocks are re-spaced.
+- `inline-flush`'s link registration pushed a stray `#00` byte before
+  the arena length, so `link-add` parked the target pointer
+  byte-swapped and the hitbox kind landed one byte off — every
+  registered link target was garbage.
+- `dec-store`'s split loop stored the remainder with a byte `STA`
+  while the value was a short, leaking one 0x00 byte per digit into
+  the indicator painting.
+- A whole-program audit now verifies every routine's measured net
+  stack effect against its declared signature: all 52 reached during
+  a load-plus-paging session match (the one flagged fall-through,
+  inline-put into inline-put-st, is by design).
 - `front-end` overlapped `pc/ga`'s second byte, so the first paint
   clobbered it to 0x80 and the load never painted page 1; it moved to
   0x2ed2.
