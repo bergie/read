@@ -253,11 +253,13 @@
 		&store
 		STH
 		;lay-wstyle ;lay/w LDA #00 SWP ADD2
-		( the style is one byte: park the address so the STA sees
-		  value-under-address, the same shape as the char store below )
-		;inl/tmp STA2
+		( the style is one byte: park the address in tmp/p so the STA
+		  sees value-under-address, the same shape as the char store
+		  below — tmp/p is walk-safe and, unlike inl/tmp, not the link
+		  capture buffer )
+		;tmp/p STA2
 		STHr
-		;inl/tmp LDA2
+		;tmp/p LDA2
 		STA
 		( remember the last buffered byte for boundary checks )
 		DUP ;inl/emp STA

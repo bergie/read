@@ -9,7 +9,7 @@
 
 ( -- : clear the hitbox table and the arena for a fresh page )
 @link-reset ( -- )
-	#00 ;link/n STA
+	#0000 ;link/n STA2
 	#0000 ;link/ptr STA2
 	#ff ;link/focus STA
 	JMP2r
@@ -24,8 +24,10 @@
 	;link/b STA2
 	;link/f STA2
 	;link/e2 STA2
-	( capacity )
-	;link/n LDA #3f LTH ?&room
+	( capacity: the count is a short — read its low byte, or the LDA
+	  sees the always-zero hi byte and the table overflows into the
+	  arena )
+	;link/n INC LDA #3f LTH ?&room
 	JMP2r
 	&room
 		( the arena copy: src, dst, len )
@@ -33,19 +35,25 @@
 		;link-arena ;link/ptr LDA2 ADD2
 		#00 ;link/e1 LDA
 		mem-cpy
-		( the 12-byte entry: x, y, w, kind, target offset, length )
-		;hitbox ;link/n LDA #00 SWP #000c MUL2 ADD2
+		( the 12-byte entry: x, y, w, kind, arena offset, length. The
+		  entry address parks in link/g and each store re-derives its
+		  field address — the y at +2 — from the parked copy, never
+		  INC2 (that moves one byte, not one field) )
+		;hitbox ;link/n INC LDA #00 SWP #000c MUL2 ADD2
 		;link/g STA2
 		;link/e2 LDA2 ;link/g LDA2 STA2
-		;link/f LDA2 ;link/g LDA2 INC2 STA2
+		;link/f LDA2 ;link/g LDA2 #0002 ADD2 STA2
 		;link/b LDA2 ;link/g LDA2 #0004 ADD2 STA2
 		;link/c LDA ;link/g LDA2 #0006 ADD2 STA
-		;link/d LDA2 ;link/g LDA2 #0007 ADD2 STA2
+		( the offset field: the arena write cursor the copy used, so
+		  activation re-derives the target address; the capture source
+		  parked in link/d is not it )
+		;link/ptr LDA2 ;link/g LDA2 #0007 ADD2 STA2
 		;link/e1 LDA ;link/g LDA2 #0009 ADD2 STA
 		( advance the arena and count )
 		;link/ptr LDA2 #00 ;link/e1 LDA ADD2
 		;link/ptr STA2
-		;link/n LDA INC ;link/n STA
+		;link/n INC LDA INC ;link/n INC STA
 	JMP2r
 
 ( mx* my* -- id^ : the hitbox under the pointer, ff when none )
@@ -60,19 +68,19 @@
 	;link/e2 STA2
 	#00 ;link/h STA
 	&scan
-		;link/h LDA ;link/n LTH ?&test
+		;link/h LDA ;link/n INC LDA LTH ?&test
 		#ff
 		JMP2r
 		&test
 			;hitbox ;link/h LDA #00 SWP #000c MUL2 ADD2
 			;link/d STA2
-			( row match ? )
-			;link/d LDA2 INC2 LDA ;link/f LDA EQU ?&col
+			( row match: the entry's y low byte at +3 vs the click row )
+			;link/d LDA2 #0003 ADD2 LDA ;link/f INC LDA EQU ?&col
 			!&next
 			&col
 				( column: x <= cx < x + w, in byte arithmetic )
-				;link/e2 LDA ;link/d LDA2 LDA SUB
-				;link/d LDA2 INC2 INC2 LDA LTH ?&hit
+				;link/e2 INC LDA ;link/d LDA2 INC LDA SUB
+				;link/d LDA2 #0005 ADD2 LDA LTH ?&hit
 			&next
 				;link/h LDA INC ;link/h STA
 				!&scan
@@ -82,16 +90,22 @@
 
 ( id^ -- : activate the link )
 @link-activate ( id^ -- )
-	( entry )
-	;hitbox OVR #00 SWP #000c MUL2 ADD2
-	( target string: the arena offset at +7, length at +9 )
-	OVR2 #0007 ADD2 LDA2
+	( the id parks in link/h: the entry address derives from it and
+	  the focus re-reads it after the field walks — an OVR here would
+	  only reach the hitbox literal's bytes, not the id )
+	;link/h STA
+	#00 ;link/h LDA SWP #000c MUL2 ;hitbox ADD2
+	( the entry address parks in link/g: the arena offset at +7, the
+	  length at +9 — each field read re-derives its address from the
+	  parked pointer )
+	;link/g STA2
+	;link/g LDA2 #0007 ADD2 LDA2
 	;link-arena ADD2
 	;link/d STA2
-	OVR2 #0009 ADD2 LDA
+	;link/g LDA2 #0009 ADD2 LDA
 	;link/e1 STA
 	( focus this link and repaint so the emphasis lands )
-	;link/focus STA
+	;link/h LDA ;link/focus STA
 	( internal anchors head with #, external urls carry a scheme )
 	;link/d LDA2 LDA
 	DUP #23 EQU ?&internal

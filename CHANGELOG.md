@@ -79,6 +79,19 @@ release yet, so everything lives under Unreleased.
   stack effect against its declared signature: all 52 reached during
   a load-plus-paging session match (the one flagged fall-through,
   inline-put into inline-put-st, is by design).
+- Link hitboxes were unusable: `inline-put-st` parked its style
+  address in `inl/tmp`, clobbering the capture buffer's first bytes;
+  `link-add` read the hitbox count's high byte (always zero), so the
+  capacity check never rejected and entries past 64 overwrote the
+  link arena; the entry's y field store advanced by one byte; the
+  entry's offset field stored the capture-source pointer instead of
+  the arena cursor; and `link-hit-find`'s scan compared against the
+  count's high byte too, so it never terminated (the stack filled
+  with id bytes and the mouse press overflowed). The activation's
+  entry math used an `OVR` that could only reach the table literal's
+  own bytes, deriving a garbage hitbox address.
+- Links now register, hit and activate correctly: the URL toast
+  shows the full https target.
 - `front-end` overlapped `pc/ga`'s second byte, so the first paint
   clobbered it to 0x80 and the load never painted page 1; it moved to
   0x2ed2.
