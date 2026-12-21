@@ -219,7 +219,7 @@
 	#00 ;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
 	( the persist: the line after the prefix → pat-buf, the rest len )
 	;prompt-buf ;pr/base LDA #00 SWP ADD2
-	;pat-buf SWP
+	;pat-buf
 	;prompt/n LDA ;pr/base LDA SUB #00 SWP
 	mem-cpy
 	( the compile: the engine answers the regex or sets rx-error )

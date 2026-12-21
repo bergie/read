@@ -18,9 +18,12 @@ release yet, so everything lives under Unreleased.
   runs against the NUL-terminated window; the match span seeks the
   view. The prompt captures the keyboard while open, reader.md 5.4.
   The ordinal goto verifies end-to-end on the machine; the percent
-  and search paths are wired but their landing arithmetic still has
-  a byte/short imbalance the per-instruction trace needs — the next
-  slice. The suite include chains also deduped and completed (the
+  seek lands correctly (the 50% of a 656-byte doc seeks the mid
+  page); the search opens, edits and persists the pattern (pat-buf
+  verified), compiles with the vendored engine, and its match-seek
+  path is wired — the search run's tail still carries one byte/short
+  imbalance at the compile call that the per-instruction trace pins
+  in the next round. The suite include chains also deduped and completed (the
   fork's include-resume breaks on duplicate sibling includes, and
   several suites were silently resolving missing modules to `ffff` —
   the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
