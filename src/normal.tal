@@ -1,0 +1,169 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( normal.tal — the reader.md 11.3 text normalizer. Anchors compare
+  over normalized plain text, so a passage anchors identically across
+  file editions without any crypto in the ROM. The in-ROM pipeline
+  covers the Markdown subset (reader.md 5.2): emphasis markers and
+  backticks strip away, leading heading and blockquote markers strip
+  with their one space, [label](target) reduces to label, curly quotes
+  map to ASCII, en/em dashes map to -, whitespace runs collapse to one
+  space, and the stream trims. One machine with a retargetable
+  destination feeds both the anchor's own normalization and candidate
+  slices from the window. Scratch: norm/* only. )
+
+( dst* cap -- : park the destination buffer and its byte capacity,
+  and clear the machine state )
+@norm-dst ( dst* cap -- )
+	;norm/cap STA
+	;norm/dst STA2
+	#00 ;norm/n STA
+	#01 ;norm/ls STA ( at a raw line start )
+	#00 ;norm/mk STA ( a heading or quote marker just stripped )
+	#00 ;norm/u8 STA ( utf8 continuation state )
+	#00 ;norm/lbl STA ( 0 text, 1 link label, 2 skip target )
+	JMP2r
+
+( b^ -- : feed one raw byte; the normalized stream lands under the
+  parked destination and its cap )
+@norm-byte ( b^ -- )
+	DUP #e2 EQU ?&u8-lead
+	;norm/u8 LDA #00 NEQ ?&cont
+	;norm/lbl LDA DUP #00 EQU ?&plain
+	( inside link markup: the label emits, the target hides )
+	#01 EQU ?&label
+	DUP #29 EQU ?&target-end
+	POP
+	JMP2r
+	&label
+		DUP #5d EQU ?&label-end
+		!&text
+	&label-end
+		POP
+		#02 ;norm/lbl STA
+		JMP2r
+	&target-end
+		POP
+		#00 ;norm/lbl STA
+		JMP2r
+	&plain
+		POP
+		DUP #5b EQU ?&label-start
+	;norm/ls LDA #00 EQU ?&text
+	( line-start markup: heading runs and quote markers strip, and
+	  the one space after them strips too )
+		DUP #23 EQU ?&mark
+		DUP #3e EQU ?&mark
+		DUP #20 EQU ;norm/mk LDA AND ?&mark-space
+		#00 ;norm/ls STA
+	!&text
+	&mark
+		#01 ;norm/mk STA
+		POP
+		JMP2r
+	&mark-space
+		#00 ;norm/ls STA
+		#00 ;norm/mk STA
+		POP
+		JMP2r
+	&label-start
+		POP
+		#01 ;norm/lbl STA
+		JMP2r
+	&u8-lead
+		#01 ;norm/u8 STA
+		POP
+		JMP2r
+	&cont
+		;norm/u8 LDA #01 EQU ?&cont-mid
+		( the code byte: the quote and dash codes map to ASCII )
+		#00 ;norm/u8 STA
+		DUP #98 EQU ?&map-q1
+		DUP #99 EQU ?&map-q1
+		DUP #9c EQU ?&map-q2
+		DUP #9d EQU ?&map-q2
+		DUP #93 EQU ?&map-dash
+		DUP #94 EQU ?&map-dash
+		!&put
+		&cont-mid
+			DUP #80 EQU ?&cont-ok
+			( a broken sequence swallows and re-arms )
+			POP
+			#00 ;norm/u8 STA
+			JMP2r
+			&cont-ok
+				POP
+				#02 ;norm/u8 STA
+				JMP2r
+		&map-q1
+			POP
+			#27
+			!&put
+		&map-q2
+			POP
+			#22
+			!&put
+		&map-dash
+			POP
+			#2d
+	&text
+		DUP #5f EQU ?&t-drop
+		DUP #2a EQU ?&t-drop
+		DUP #60 EQU ?&t-drop
+		DUP #20 LTH ?&t-ws
+		!&put
+		&t-drop
+			POP
+			JMP2r
+		&t-ws
+			DUP #0a EQU ?&t-nl
+			!&ws
+			&t-nl
+				( a raw newline opens the next line's markup )
+				#01 ;norm/ls STA
+				#00 ;norm/mk STA
+				!&ws
+	&ws
+		( a whitespace run collapses to one space; the stream's own
+		  head trims )
+		;norm/n LDA #00 EQU ?&w-drop
+		;norm/dst LDA2 ;norm/n LDA #00 SWP #0001 SUB2 ADD2
+		LDA #20 EQU ?&w-drop
+		POP
+		#20
+	&put
+		( the cap: past it the tail drops — n < cap stores )
+		;norm/n LDA ;norm/cap LDA LTH ?&p-full
+		POP
+		JMP2r
+		&p-full
+			;norm/dst LDA2 ;norm/n LDA #00 SWP ADD2
+			STA
+			;norm/n LDA INC ;norm/n STA
+			JMP2r
+	&w-drop
+		POP
+		JMP2r
+
+( -- : trim the trailing spaces the collapse may have parked )
+@norm-done ( -- )
+	&trim
+		;norm/n LDA #00 EQU ?&done
+		;norm/dst LDA2 ;norm/n LDA #00 SWP #0001 SUB2 ADD2
+		LDA #20 NEQ ?&done
+		;norm/n LDA #01 SUB ;norm/n STA
+		!&trim
+	&done
+	JMP2r
+
+( src* len -- : normalize a whole span into the parked destination )
+@norm-from ( src* len -- )
+	&loop
+		DUP2 #0000 EQU2 ?&done
+		#0001 SUB2
+		OVR2 LDA
+		norm-byte
+		SWP2 INC2 SWP2
+		!&loop
+	&done
+		POP2 POP2
+	norm-done
+	JMP2r

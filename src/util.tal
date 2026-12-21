@@ -77,7 +77,8 @@
 	DUP #41 LTH ?&hex-no
 	DUP #47 LTH ?&hex-up
 	DUP #61 LTH ?&hex-no
-	DUP #67 LTH ?&hex-no
+	( lowercase a-f: past the check, g-z reject )
+	DUP #67 GTH ?&hex-no
 	#57 SUB
 	JMP2r
 	&hex-up

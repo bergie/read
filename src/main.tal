@@ -395,6 +395,12 @@ BRK
 ~vendor/volvelle-lib/theme.tal
 ~src/markdown.tal
 ~src/util.tal
+~src/normal.tal
+~src/recfile.tal
+~src/annot.tal
+~src/annotfields.tal
+~src/annsearch.tal
+~src/resolve.tal
 ~src/plumb.tal
 ~src/doc.tal
 ~src/layout.tal

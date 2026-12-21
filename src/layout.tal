@@ -139,6 +139,30 @@
 	( the stop flag drops everything from here on )
 	;lay/stop LDA ?&drop
 	;lay/paint LDA2 #0000 EQU2 ?&count
+	( the annotation spans: a cell inside one paints underlined, and
+	  the span's first line marks the gutter row — 11.5/11.7 )
+	;lay/clo LDA2 ;lay/chi LDA2 span-hit
+	#00 EQU ?&paint
+	( the matched span: the style bit, the author layer, the row mark )
+	;lay/buf-st LDA #20 ORA ;lay/buf-st STA
+	;spans ;span/i LDA #00 SWP #000c MUL2 ADD2
+	;ann/p STA2
+	;ann/p LDA2 #0008 ADD2 LDA
+	#00 SWP #00d0 MUL2 ;annots ADD2
+	#00ce ADD2 LDA
+	;ann/l STA
+	;ann/p LDA2 #0009 ADD2
+	DUP2 LDA #ff EQU ?&row
+	POP2
+	!&paint
+	&row
+		( the leftover address copy drops: the store re-derives —
+		  the value under the address, STA's order )
+		POP2
+		;lay/y LDA
+		;ann/p LDA2 #0009 ADD2
+		STA
+	&paint
 	( absolute cell coords: the content offset rides in )
 	;view/x0 LDA2 ;lay/x LDA #00 SWP ADD2
 	;view/y0 LDA2 ;lay/y LDA #00 SWP ADD2
@@ -177,18 +201,21 @@
 	&ok
 	JMP2r
 
-( slo shi elo ehi -- : mark a span of cells for inversion )
+( slo shi elo ehi -- : mark a span of cells for inversion. Twelve
+  bytes per entry: start lo/hi, end lo/hi, then the annotation spare
+  bytes (+8 the record link, +9 the gutter row) that annot-span fills
+  and the lay-cell/paint-gutter pass reads )
 @span-add ( slo shi elo ehi -- )
 	;span/e2 STA2
 	;span/e1 STA2
 	;span/q STA2
 	;span/p STA2
-	;spans ;span/n LDA #00 SWP #08 MUL2 ADD2
+	;spans ;span/n LDA #00 SWP #000c MUL2 ADD2
 	;span/a STA2
 	;span/p LDA2 ;span/a LDA2 STA2
-	;span/q LDA2 ;span/a LDA2 INC2 STA2
-	;span/e1 LDA2 ;span/a LDA2 #0002 ADD2 STA2
-	;span/e2 LDA2 ;span/a LDA2 #0004 ADD2 STA2
+	;span/q LDA2 ;span/a LDA2 #0002 ADD2 STA2
+	;span/e1 LDA2 ;span/a LDA2 #0004 ADD2 STA2
+	;span/e2 LDA2 ;span/a LDA2 #0006 ADD2 STA2
 	;span/n LDA INC ;span/n STA
 	JMP2r
 
@@ -203,23 +230,24 @@
 	;span/q STA2
 	#00 ;span/i STA
 	&scan
-		;span/i LDA ;span/n LTH ?&test
+		;span/i LDA ;span/n LDA LTH ?&test
 		#00
 		JMP2r
 		&test
-			;spans ;span/i LDA #00 SWP #08 MUL2 ADD2
+			;spans ;span/i LDA #00 SWP #000c MUL2 ADD2
 			;span/a STA2
-			( start < pos ? )
-			;span/a LDA2 LDA2
-			;span/a LDA2 INC2 LDA2
+			( pos < start ? — the start itself matches, so the first
+			  check is only the below-start reject )
 			;span/p LDA2 ;span/q LDA2
-			o32-lt ?&maybe
+			;span/a LDA2 LDA2
+			;span/a LDA2 #0002 ADD2 LDA2
+			o32-lt #00 EQU ?&maybe
 			!&next
 			&maybe
 				( pos < end ? )
 				;span/p LDA2 ;span/q LDA2
 				;span/a LDA2 #0004 ADD2 LDA2
-				;span/a LDA2 #0005 ADD2 LDA2
+				;span/a LDA2 #0006 ADD2 LDA2
 				o32-lt ?&hit
 				!&next
 			&hit

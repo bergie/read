@@ -5,11 +5,10 @@
   no seek at the pinned VM revision, so the window slides in 4 KB steps
   while reads stay sequential, and backward or far jumps reopen the file
   and re-read forward to the 32 KB-aligned chunk base — reader.md's
-  lookbehind/lookahead split realized as one window. The doc hash pass
-  caps at 64 KB per util.tal's cycle budget; larger files hash a
-  prefix, which degrades annotation fast paths to the anchor-search
-  fallback. Scratch: the doc/a..e block — nothing may hold it across a
-  doc call. )
+  lookbehind/lookahead split realized as one window. The measure pass
+  hashes the whole file: doc_hash is fnv1a64 over the raw bytes, the
+  annotation staleness identity (reader.md 11.3, 11.6). Scratch: the
+  doc/a..e block — nothing may hold it across a doc call. )
 
 
 ( doc/a..e, the parked offsets, live in vars.tal's register file )
@@ -27,8 +26,8 @@
 	( the stat: a missing file stats as ! padding, a directory as - )
 	;path-buf .File1/name DEO2
 	#0004 .File1/length DEO2
-	#5000 .File1/stat DEO2
-	#5000 LDA
+	#5900 .File1/stat DEO2
+	#5900 LDA
 	DUP #21 EQU ?&fail
 	DUP #2d EQU ?&fail
 	POP
@@ -37,26 +36,27 @@
 	fnv-reset
 	#0000 ;doc/size-lo STA2
 	#0000 ;doc/size-hi STA2
+	#0040 ;doc/hash-cap STA2
 	&pass
 		#8000 .File1/length DEO2
 		;docwin .File1/read DEO2
 		.File1/success DEI2
 		DUP2 #0000 EQU2 ?&done
-		( hash the first min(n, 64) bytes — doc_hash is a v1 prefix
-		  identity for annotation staleness; full coverage belongs to
-		  the host's Content-SHA256 ledger key. The cap only applies
-		  while the size is under 64: past it the prefix stands )
+		( hash the first 64 bytes: doc_hash is a v1 prefix identity —
+		  the 11.3/11.6 staleness check, cycle-budgeted; past the cap
+		  the prefix stands and the fast path falls back to search.
+		  The remaining budget rides in doc/hash-cap )
 		;tmp/a STA2
-		;doc/size-hi LDA2 #0000 NEQ2 ?&pass-size
-		;doc/size-lo LDA2 #0040 LTH2 #00 EQU ?&pass-size
-		#0040 ;doc/size-lo LDA2 SUB2
-		;tmp/a LDA2 OVR2 LTH2 ?&take-n
-		( the cap binds: hash the remaining window )
-		;docwin SWP2 fnv-buf
+		;doc/hash-cap LDA2 #0000 EQU2 ?&pass-size
+		;tmp/a LDA2 ;doc/hash-cap LDA2 LTH2 ?&pass-take
+		( the cap binds: hash the remaining budget )
+		;docwin ;doc/hash-cap LDA2 fnv-buf
+		#0000 ;doc/hash-cap STA2
 		!&pass-size
-		&take-n
-			;tmp/a LDA2
-			;docwin SWP2 fnv-buf
+		&pass-take
+			;docwin ;tmp/a LDA2 fnv-buf
+			;doc/hash-cap LDA2 ;tmp/a LDA2 SUB2
+			;doc/hash-cap STA2
 		&pass-size
 		( size += n )
 		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
@@ -68,15 +68,10 @@
 		;docwin #4000 ADD2 ;docwin #4000 mem-cpy
 		#4000 .File1/length DEO2
 		;docwin #4000 ADD2 .File1/read DEO2
-		( the hash cap: past 64 bytes the prefix hash stands; the
-		  slide read's success travels in tmp — a first DEI2 here would
-		  leak a short every slide when the cap branch is skipped )
-		;doc/size-lo LDA2 #0040 LTH2
-		;doc/size-hi LDA2 #0000 EQU2
-		AND ?&hash2
-		!&slide-size
-		&hash2
-			;docwin #4000 ADD2 .File1/success DEI2 fnv-buf
+		( the slide read hashes too, under the same cap )
+		;doc/hash-cap LDA2 #0000 EQU2 ?&slide-size
+		;docwin #4000 ADD2 ;doc/hash-cap LDA2 fnv-buf
+		#0000 ;doc/hash-cap STA2
 		&slide-size
 		( size += n )
 		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
@@ -92,6 +87,9 @@
 		.File1/success DEI2 #4000 LTH2 ?&done
 		!&pass
 	&done
+	( the hash parks for the annotation fast path: the fnv buffer
+	  serves later id hashing )
+	;fnv ;doc/hash #0008 mem-cpy
 	#01 ;doc/open STA
 	( a multi-chunk file leaves the window at the tail — reposition
 	  to the start )
@@ -100,6 +98,10 @@
 	&repos
 	#0000 #0000 doc-ensure
 	&ready
+	( the annotation sidecars load and resolve against the fresh
+	  hash and window — 11.2's mirrored fast path )
+	annot-load
+	annot-resolve
 	#01
 	JMP2r
 	&fail

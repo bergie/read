@@ -1,0 +1,138 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( annotfields.tal — the sidecar record's field dispatch (reader.md
+  11.4): one Key: Value line of the current record — the key matches a
+  known field and the value lands in its slot; unknown keys pass. The
+  slot layout rides the 208-byte record: id, anchor, prefix, suffix,
+  section, body, the doc_hash bytes, the offset pair, the kind byte,
+  the anchor flag. Scratch: ann/p..s, tmp/c. )
+
+( -- : one Key: Value line of the current record â the key matches a
+  known field and the value lands in its slot; unknown keys pass )
+@annot-field ( -- )
+	;ann/b LDA2 ;ann/r STA2
+	&k
+		;ann/b LDA2 LDA
+		DUP #3a EQU ?&colon
+		DUP #0a EQU ?&mal
+		DUP #00 EQU ?&mal
+		POP
+		;ann/b LDA2 INC2 ;ann/b STA2
+		!&k
+	&mal
+		POP
+		;ann/b LDA2 INC2 ;ann/b STA2
+		annot-skip-line
+		JMP2r
+	&colon
+		( the DUP'd colon byte rides the jump â drop it )
+		POP
+		;ann/b LDA2 ;ann/s STA2
+		( the value: past the colon and one optional space )
+		;ann/b LDA2 INC2 ;ann/b STA2
+		;ann/b LDA2 LDA #20 EQU ?&sp
+		!&vs
+		&sp
+			;ann/b LDA2 INC2 ;ann/b STA2
+		&vs
+		;ann/b LDA2 ;ann/p STA2
+		&v
+			;ann/b LDA2 LDA
+			DUP #0a EQU ?&ve
+			DUP #00 EQU ?&ve
+			POP
+			;ann/b LDA2 INC2 ;ann/b STA2
+			!&v
+		&ve
+			( the DUP'd terminator byte rides the jump â drop it )
+			POP
+			;ann/b LDA2 ;ann/q STA2
+		( the newline consumes: the walk stays at line starts )
+		;ann/b LDA2 LDA #0a EQU ?&adv
+		!&dis
+		&adv
+			;ann/b LDA2 INC2 ;ann/b STA2
+		&dis
+			( the dispatch: the key matches a field slot )
+			;ann/r LDA2 ;ann/s LDA2 ;k-ann ann-key
+			DUP #ff EQU ?&drop
+			( the value's length, capped at the line the byte carries )
+			;ann/q LDA2 ;ann/p LDA2 SUB2
+			DUP2 #00ff GTH2 ?&vlong
+			NIP
+			!&vlen
+			&vlong
+				POP2
+				#ff
+			&vlen
+			;tmp/c STA
+			#01 ;ann/e STA
+			DUP #00 EQU ?&f-id
+			DUP #01 EQU ?&f-anchor
+			DUP #02 EQU ?&f-prefix
+			DUP #03 EQU ?&f-suffix
+			DUP #04 EQU ?&f-section
+			DUP #05 EQU ?&f-body
+			DUP #06 EQU ?&f-kind
+			DUP #07 EQU ?&f-hash
+			DUP #08 EQU ?&f-offset
+			POP
+			JMP2r
+			&f-id
+				POP
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0000 ADD2 #0018 ann-str
+				JMP2r
+			&f-anchor
+				POP
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0018 ADD2 #0038 ann-str
+				( the flag computes first, then the address re-pushes:
+				  STA pops the address, then the value under it )
+				;ann/c LDA2 #00cf ADD2 LDA #01 ORA
+				;ann/c LDA2 #00cf ADD2
+				STA
+				JMP2r
+			&f-prefix
+				POP
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0050 ADD2 #0010 ann-str
+				JMP2r
+			&f-suffix
+				POP
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0060 ADD2 #0010 ann-str
+				JMP2r
+			&f-section
+				POP
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0070 ADD2 #0018 ann-str
+				JMP2r
+			&f-body
+				POP
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0088 ADD2 #0038 ann-str
+				JMP2r
+			&f-kind
+				POP
+				( the kind token: the same matcher against t-kind )
+				;ann/p LDA2 ;ann/q LDA2 ;t-kind ann-key
+				DUP #ff EQU ?&kind-def
+				( the stack is [id, addr] — STA's own order )
+				;ann/c LDA2 #00cd ADD2
+				STA
+				JMP2r
+				&kind-def
+					POP
+					#00 ;ann/c LDA2 #00cd ADD2
+					STA
+				JMP2r
+			&f-hash
+				POP
+				;ann/p LDA2 ;ann/c LDA2 #00c0 ADD2
+				ann-hex8
+				JMP2r
+			&f-offset
+				POP
+				;ann/p LDA2 ;tmp/c LDA
+				ann-offset
+				JMP2r
+			&drop
+				POP
+	JMP2r
+
+( -- : close the current record â the first id-less record is the
+  header and stays uncounted, counted records advance the base )

@@ -1,0 +1,133 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( annot.tal â the annotation sidecar loader and recfile parser
+  (reader.md 11.1, 11.4, 11.2): the reader reads the two mirrored
+  sidecars of the open document â sys/annotations/<relative-path>.rec
+  for the user layer, sys/margin/<relative-path>.rec for agent
+  marginalia â into the staging block and parses them into the fixed
+  record table. The host's shared marginalia scan (11.2's fallback
+  binding) lands with its own slice. Scratch: ann/b, ann/c, ann/d,
+  ann/e, ann/p..s across the parse; nothing else may hold them. )
+
+@s-ann-dir "sys/annotations/
+@s-margin-dir "sys/margin/
+@s-rec-ext ".rec 00
+
+( -- : read both mirrored sidecars and parse them into the store )
+@annot-load ( -- )
+	#00 ;ann/n STA
+	#00 ;ann/hd STA
+	( the dir length rides as one byte — a short here would
+	  feed the length's high byte to the byte pop and the copy
+	  runs with zero )
+	;s-ann-dir #10 annot-read
+	#0000 EQU2 ?&margin
+	#00 annot-parse
+	&margin
+		;s-margin-dir #0c annot-read
+		#0000 EQU2 ?&done
+		#01 annot-parse
+	&done
+	JMP2r
+
+( dir* len^ -- n* : build dir + relative-path + .rec into spool-buf,
+  read the sidecar into the staging block, park the byte count in
+  ann/d and return it )
+@annot-read ( dir* len^ -- n* )
+	;ann/h STA
+	;ann/g STA2
+	( the directory part )
+	;ann/g LDA2 ;spool-buf ;ann/h LDA #00 SWP mem-cpy
+	( the open document's relative path )
+	;path-buf ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 mem-cpy
+	( the .rec tail, then its NUL )
+	;s-rec-ext ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ADD2
+	#0004 mem-cpy
+	#00 ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ADD2
+	#0004 ADD2
+	STA
+	( the read: the staging block caps at its $600 )
+	;spool-buf .File1/name DEO2
+	#0600 .File1/length DEO2
+	;ann-stage .File1/read DEO2
+	.File1/success DEI2
+	DUP2 ;ann/d STA2
+	JMP2r
+
+( layer^ -- : walk the staged sidecar: comments and the descriptor
+  line pass, blank lines close records, the first id-less record is
+  the header, and the rest parse into the table )
+@annot-parse ( layer^ -- )
+	;ann/k STA
+	;ann-stage ;ann/b STA2
+	#00 ;ann/e STA
+	;annots ;ann/c STA2
+	&walk
+		( the staged bytes' end )
+		;ann/b LDA2 ;ann-stage SUB2 ;ann/d LDA2 LTH2 #00 EQU ?&eof
+		;ann/b LDA2 LDA
+		DUP #00 EQU ?&eof-b
+		DUP #0a EQU ?&blank
+		DUP #23 EQU ?&skip
+		DUP #25 EQU ?&skip
+		POP
+		annot-field
+		!&walk
+	&eof-b
+		( the NUL byte rides the jump â drop it )
+		POP
+		!&eof
+	&blank
+		POP
+		annot-rec-end
+		;ann/b LDA2 INC2 ;ann/b STA2
+		!&walk
+	&skip
+		POP
+		annot-skip-line
+		!&walk
+	&eof
+		annot-rec-end
+	JMP2r
+
+( -- : advance past a whole line, newline included )
+@annot-skip-line ( -- )
+	&loop
+		;ann/b LDA2 ;ann-stage SUB2 ;ann/d LDA2 LTH2 #00 EQU ?&done
+		;ann/b LDA2 LDA
+		DUP #00 EQU ?&done-b
+		#0a EQU ?&eat
+		( the plain byte: advance )
+		;ann/b LDA2 INC2 ;ann/b STA2
+		!&loop
+	&eat
+		( the EQU consumed the byte: advance and return clean )
+		;ann/b LDA2 INC2 ;ann/b STA2
+	&done
+	JMP2r
+	&done-b
+		POP
+	JMP2r
+
+@annot-rec-end ( -- )
+	;ann/e LDA #00 EQU ?&clear
+	;ann/hd LDA #00 EQU ?&hdr-check
+	!&count
+	&hdr-check
+		( the header carries no id: the record's first byte is NUL )
+		;ann/c LDA2 LDA #00 EQU ?&hdr
+		!&count
+	&hdr
+		#01 ;ann/hd STA
+		( the header's leftovers clear: the first real record
+		  re-uses slot 0 )
+		;annots ;ann/c STA2
+		!&clear
+	&count
+		;ann/n LDA #10 LTH ?&room
+		!&clear
+		&room
+			;ann/n LDA INC ;ann/n STA
+			;ann/c LDA2 #00d0 ADD2 ;ann/c STA2
+	&clear
+		#00 ;ann/e STA
+	JMP2r

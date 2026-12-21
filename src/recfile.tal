@@ -1,0 +1,161 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( recfile.tal — the Volvelle recfile primitives the annotation sidecar
+  parser rides on (file_formats.md 4.2): one field per physical line,
+  Key: Value, blank-line record separators. The helpers park their
+  scratch in ann/g, ann/h and tmp/a..d; tmp/e..f stay clear of
+  str-len, and no helper here calls mem-cpy. )
+
+( the annotation field keys, in dispatch order )
+@k-ann "id 00 "anchor 00 "prefix 00 "suffix 00 "section 00 "body 00 "kind 00 "doc_hash 00 "offset 00 00
+
+( the 11.5 kind tokens, in gutter-glyph order )
+@t-kind "highlight 00 "comment 00 "gloss 00 "claim 00 "contra 00 "question 00 "link 00 "reply 00 00
+
+( ks* ke* tbl* -- i^|ff : the token id whose bytes match the key,
+  ff when nothing does; the caller picks the table — k-ann for field
+  keys, t-kind for the kind tokens. The cursor walks the table token
+  by token (each ends at its NUL); the index rides in tmp/e. )
+@ann-key ( ks* ke* tbl* -- i^|ff )
+	;ann/i STA2
+	;tmp/b STA2
+	;tmp/a STA2
+	( the key length: ke - ks, as a byte )
+	;tmp/b LDA2 ;tmp/a LDA2 SUB2 NIP
+	;tmp/c STA
+	;ann/i LDA2 ;ann/g STA2
+	#00 ;tmp/e STA
+	&scan
+		( the token's length: the bytes before its NUL )
+		#00 ;tmp/d STA
+		&tl
+			;ann/g LDA2 ;tmp/d LDA #00 SWP ADD2 LDA
+			DUP #00 EQU ?&td
+			POP
+			;tmp/d LDA INC ;tmp/d STA
+			!&tl
+		&td
+			POP
+			;tmp/d LDA #00 EQU ?&miss
+			;tmp/d LDA ;tmp/c LDA NEQ ?&next
+			( the bytes match? )
+			;tmp/a LDA2 ;ann/g LDA2 ;tmp/c LDA #00 SWP
+			mem-eq ?&hit
+			!&next
+		&hit
+			;tmp/e LDA
+			JMP2r
+		&miss
+			#ff
+			JMP2r
+		&next
+			( the token advances past its own NUL )
+			;ann/g LDA2 ;tmp/d LDA #00 SWP INC2 ADD2
+			;ann/g STA2
+			;tmp/e LDA INC ;tmp/e STA
+			!&scan
+
+( val* vlen* dst* cap* -- : copy the value capped at cap-1 bytes and
+  NUL-terminate; every argument rides as a short — byte args here
+  would mis-align the STA2 pops against the callers' short pushes )
+@ann-str ( val* vlen* dst* cap* -- )
+	NIP ;ann/h STA
+	;ann/i STA2
+	NIP ;tmp/b STA
+	;tmp/a STA2
+	( n = min(vlen, cap-1) into tmp/c — the compare consumes both )
+	;tmp/b LDA ;ann/h LDA #01 SUB
+	LTH ?&take-v
+		;ann/h LDA #01 SUB ;tmp/c STA
+		!&copy
+	&take-v
+		;tmp/b LDA ;tmp/c STA
+	&copy
+		#00 ;tmp/d STA
+	&cp
+		;tmp/d LDA ;tmp/c LDA EQU ?&fin
+		( dst[i] = val[i] )
+		;tmp/a LDA2 ;tmp/d LDA #00 SWP ADD2 LDA
+		;ann/i LDA2 ;tmp/d LDA #00 SWP ADD2
+		STA
+		;tmp/d LDA INC ;tmp/d STA
+		!&cp
+	&fin
+		#00 ;ann/i LDA2 ;tmp/d LDA #00 SWP ADD2
+		STA
+	JMP2r
+
+( src* dst* -- : decode 16 hex characters into 8 bytes — the fnv1a
+  rendering of id and doc_hash fields )
+@ann-hex8 ( src* dst* -- )
+	;tmp/d STA2
+	;tmp/a STA2
+	#00 ;tmp/b STA
+	&loop
+		;tmp/b LDA #08 EQU ?&done
+		( the byte offset 2i parks in tmp/e )
+		;tmp/b LDA #00 SWP DUP2 ADD2
+		;tmp/e STA2
+		( the high nibble at src[2i] )
+		;tmp/a LDA2 ;tmp/e LDA2 ADD2 LDA
+		hex-nib #10 MUL
+		( the low nibble at src[2i+1] )
+		;tmp/a LDA2 ;tmp/e LDA2 INC2 ADD2 LDA
+		hex-nib ORA
+		( dst[i] )
+		;tmp/d LDA2 ;tmp/b LDA #00 SWP ADD2
+		STA
+		;tmp/b LDA INC ;tmp/b STA
+		!&loop
+	&done
+	JMP2r
+
+( val* vlen -- : parse the offset field's start,length — a decimal
+  start into the record's off32 lo half (v1 caps at five digits, so
+  offsets reach 65535) and a decimal length byte; the record base
+  parks in ann/c )
+@ann-offset ( val* vlen -- )
+	;tmp/b STA
+	;tmp/a STA2
+	#00 ;tmp/d STA
+	&d1
+		( the end of the value? )
+		;tmp/d LDA ;tmp/b LDA EQU ?&d2
+		( the byte at the cursor )
+		;tmp/a LDA2 ;tmp/d LDA #00 SWP ADD2 LDA
+		DUP #2c EQU ?&d2c
+		POP
+		;tmp/d LDA INC ;tmp/d STA
+		!&d1
+	&d2c
+		( the comma byte rides the jump — drop it )
+		POP
+	&d2
+		( the start: the digits before the comma or the end — the
+		  count rides as the short dec-parse parks )
+		;tmp/a LDA2 ;tmp/d LDA #00 SWP dec-parse
+		;ann/c LDA2 #00c8 ADD2
+		STA2
+		#0000 ;ann/c LDA2 #00ca ADD2
+		STA2
+		( no comma, or no digits after it? the length stays 0 )
+		;tmp/d LDA ;tmp/b LDA EQU ?&done
+		;tmp/d LDA INC ;tmp/b LDA EQU ?&done
+		( the digit count after the comma, capped at five )
+		;tmp/b LDA ;tmp/d LDA SUB #01 SUB
+		#00 SWP
+		DUP2 #0005 GTH2 ?&len-cap
+		!&len-go
+		&len-cap
+			POP2
+			#0005
+		&len-go
+			( the digits after the comma )
+			;tmp/a LDA2 ;tmp/d LDA #00 SWP INC2 ADD2
+			SWP2
+			dec-parse
+			( the value's high byte drops: the length stores as one )
+			NIP
+			;ann/c LDA2 #00cc ADD2
+			STA
+	&done
+	JMP2r

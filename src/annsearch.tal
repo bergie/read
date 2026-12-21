@@ -1,0 +1,110 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( annsearch.tal — the 11.6 anchor-search fallback: a word-start walk
+  whose normalized slice heads with the anchor, scoring candidates
+  against the record's normalized prefix; the first bare match waits
+  for a scored one. Runs over the open window. Scratch: ann/p..r,
+  tmp/e, tmp/h and the norm buffers. )
+
+@annot-search ( -- )
+	( the prefix normalizes once: the scored candidate's test )
+	;norm-p #20 norm-dst
+	;ann/c LDA2 #0050 ADD2 #0010 norm-from
+	;norm/n LDA ;tmp/e STA
+	#0000 ;ann/p STA2
+	#0000 ;ann/r STA2
+	#00 ;ann/q STA
+	&walk
+		( the room: the candidate slice needs the anchor plus slack )
+		;ann/p LDA2 ;tmp/h LDA #00 SWP #0028 ADD2 ADD2
+		;doc/wlen LDA2 GTH2 ?&settle
+		( a word start: offset 0 or a non-alphanumeric before it )
+		;ann/p LDA2 #0000 EQU2 ?&cand
+		;docwin ;ann/p LDA2 #0001 SUB2 ADD2 LDA
+		ann-word-byte ?&cand
+		!&adv
+	&cand
+		( the slice normalizes and heads with the anchor? )
+		;norm-buf #90 norm-dst
+		;docwin ;ann/p LDA2 ADD2
+		;tmp/h LDA #00 SWP #0028 ADD2
+		norm-from
+		;norm-a ;norm-buf ;tmp/h LDA ann-head-eq #00 EQU ?&adv
+		( the prefix scores: the normalized tail before the candidate )
+		;tmp/e LDA #00 EQU ?&bare
+		;ann/p LDA2 #0000 EQU2 ?&bare
+		( the pre-normalize: the 24 raw bytes before the candidate,
+		  floored at the window start — the compare consumes both
+		  shorts, so each branch recomputes what it keeps )
+		;norm-buf #20 norm-dst
+		;ann/p LDA2 #0024 SUB2
+		;docwin LTH2 ?&pre-clamp
+			( the floor: start = candidate minus 24, length 24 )
+			;ann/p LDA2 #0024 SUB2
+			#0024
+			!&pre-len
+		&pre-clamp
+			( clamped: start = the window, length = cand - docwin )
+			;docwin
+			;ann/p LDA2 ;docwin SUB2
+		&pre-len
+			norm-from
+			( the pre's normalized form must reach the prefix's length )
+			;norm/n LDA ;tmp/e LDA LTH ?&bare
+			;norm-p
+			;norm-buf ;norm/n LDA ;tmp/e LDA SUB #00 SWP ADD2
+			;tmp/e LDA
+			ann-head-eq ?&scored
+			!&bare
+	&bare
+		( the first bare match waits for a scored one )
+		;ann/q LDA ?&adv
+		;ann/p LDA2 ;ann/r STA2
+		#01 ;ann/q STA
+		!&adv
+	&scored
+		;ann/p LDA2 ;ann/r STA2
+		#01 ;ann/q STA
+		#02 ;ann/q STA
+		!&settle
+	&adv
+		;ann/p LDA2 INC2 ;ann/p STA2
+		!&walk
+	&settle
+		( no match: the record flags unanchored and stays )
+		;ann/q LDA #00 EQU ?&unanchored
+		( the span: the scored candidate wins over the bare one )
+		;ann/r LDA2
+		;tmp/h LDA
+		;ann/ri LDA
+		annot-span
+		( the resolved flag )
+		;ann/c LDA2 #00cf ADD2 LDA #02 ORA
+			;ann/c LDA2 #00cf ADD2
+			STA
+		JMP2r
+		&unanchored
+			;ann/c LDA2 #00cf ADD2 LDA #04 ORA
+				;ann/c LDA2 #00cf ADD2
+				STA
+	JMP2r
+
+( b^ -- f^ : a byte that cannot begin a normalized word — a letter or
+  digit before the candidate means the candidate is mid-word )
+@ann-word-byte ( b^ -- f^ )
+	DUP #30 LTH ?&yes
+	DUP #3a LTH ?&no
+	DUP #41 LTH ?&yes
+	DUP #5b LTH ?&no
+	DUP #61 LTH ?&yes
+	DUP #7b LTH ?&no
+	&yes
+		POP
+		#01
+		JMP2r
+	&no
+		POP
+		#00
+	JMP2r
+
+( start* len^ k^ -- : mark the record's span; the record index lands
+  in the span's spare byte and the gutter row waits as ff )

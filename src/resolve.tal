@@ -1,0 +1,183 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( resolve.tal — the 11.6 anchor resolution and the 11.5 gutter. The
+  fast path verifies a record whose doc_hash matches the open file and
+  whose offset sits inside the first window: the byte slice
+  normalizes to the anchor's normalized form. The fallback searches
+  the window's raw stream for a word start whose normalized slice
+  begins with the anchor, preferring a candidate whose normalized
+  prefix agrees (the suffix score lands with its slice). Records that
+  match nothing flag unanchored and stay retained. Resolved records
+  mark spans (byte offsets) whose gutter glyph rides the record's
+  kind. Scratch: ann/c, ann/i, ann/j and the norm buffers. )
+
+( the 11.5 gutter glyph sheet: eight 8x8 tiles in kind order —
+  highlight, comment, gloss, claim, contra, question, link, reply )
+@gfx-ann
+	c0 c0 c0 c0 c0 c0 c0 c0
+	06 0f 1f 1a 30 60 40 80
+	54 00 7c 00 7c 00 00 00
+	80 c0 e0 f0 e0 c0 80 00
+	c3 e7 ff ff ff ff e7 c3
+	3c 66 06 0c 18 00 18 00
+	f8 08 18 00 18 08 f8 00
+	40 40 40 40 40 78 08 0c
+
+( -- : resolve every loaded record against the open document )
+@annot-resolve ( -- )
+	#00 ;ann/ri STA
+	&loop
+		;ann/ri LDA ;ann/n LDA LTH #00 EQU ?&done
+		( the record base )
+		;annots ;ann/ri LDA #00 SWP #00d0 MUL2 ADD2
+		;ann/c STA2
+		( no anchor: a document-level note skips resolution )
+		;ann/c LDA2 #00cf ADD2 LDA #01 AND #00 EQU ?&next
+		( the anchor normalizes once, for both paths )
+		;norm-a #50 norm-dst
+		;ann/c LDA2 #0018 ADD2 #0038 norm-from
+		;norm/n LDA ;tmp/h STA
+		( the fast path: doc_hash matches and the offset sits in the
+		  first window )
+		;ann/c LDA2 #00c0 ADD2 ann-hash-eq #00 EQU ?&fallback
+		;ann/c LDA2 #00ca ADD2 LDA2 #0000 EQU2 #00 EQU ?&fallback
+		;ann/c LDA2 #00c8 ADD2 LDA2
+		;ann/c LDA2 #00cc ADD2 LDA #00 SWP
+		ADD2
+		;doc/wlen LDA2 GTH2 ?&fallback
+		( the slice normalizes and heads with the anchor )
+		;norm-buf #90 norm-dst
+		;docwin ;ann/c LDA2 #00c8 ADD2 LDA2 ADD2
+		;ann/c LDA2 #00cc ADD2 LDA #00 SWP
+		norm-from
+		;norm-a ;norm-buf ;tmp/h LDA ann-head-eq ?&span
+		!&fallback
+	&span
+		( the record's span: start, start+len, k = the record index )
+		;ann/c LDA2 #00c8 ADD2 LDA2
+		;ann/c LDA2 #00cc ADD2 LDA
+		;ann/ri LDA
+		annot-span
+		( the resolved flag )
+		;ann/c LDA2 #00cf ADD2 LDA #02 ORA
+			;ann/c LDA2 #00cf ADD2
+			STA
+		!&next
+	&fallback
+		annot-search
+	&next
+		;ann/ri LDA INC ;ann/ri STA
+		!&loop
+	&done
+	JMP2r
+
+( a* b* n^ -- f^ : the first n bytes compare equal )
+@ann-head-eq ( a* b* n^ -- f^ )
+	;tmp/j STA
+	;tmp/i STA2
+	;tmp/g STA2
+	#00 ;tmp/b STA
+	&loop
+		;tmp/b LDA ;tmp/j LDA EQU ?&yes
+		;tmp/g LDA2 ;tmp/b LDA #00 SWP ADD2 LDA
+		;tmp/i LDA2 ;tmp/b LDA #00 SWP ADD2 LDA
+		NEQ ?&no
+		;tmp/b LDA INC ;tmp/b STA
+		!&loop
+	&yes
+		#01
+		JMP2r
+	&no
+		#00
+	JMP2r
+
+( rec* -- f^ : the record's doc_hash bytes against the open file's
+  doc/hash — the pointer parks, the index walks the eight bytes )
+@ann-hash-eq ( rec* -- f^ )
+	;tmp/g STA2
+	#00 ;tmp/b STA
+	&loop
+		;tmp/b LDA #08 EQU ?&yes
+		;tmp/g LDA2 ;tmp/b LDA #00 SWP ADD2 LDA
+		;doc/hash ;tmp/b LDA #00 SWP ADD2 LDA
+		NEQ ?&no
+		;tmp/b LDA INC ;tmp/b STA
+		!&loop
+	&yes
+		#01
+	JMP2r
+	&no
+		#00
+	JMP2r
+
+( -- : the fallback — a word-start walk whose normalized slice heads
+  with the anchor; the anchor and its length park in norm-a and tmp/h )
+@annot-span ( start* len^ k^ -- )
+	;tmp/j STA
+	;tmp/i STA
+	;ann/p STA2
+	( span-add: slo shi elo ehi )
+	;ann/p LDA2
+	#0000
+	;ann/p LDA2 ;tmp/i LDA #00 SWP ADD2
+	#0000
+	span-add
+	( the spare bytes: the record index, then the waiting row —
+	  the value pushes first, the address second, STA's order; the
+	  index lands at entry+8, the waiting row at entry+9 )
+	;tmp/j LDA
+	;spans ;span/n LDA #01 SUB #00 SWP #000c MUL2 ADD2
+	#0008 ADD2
+	STA
+	#ff
+	;spans ;span/n LDA #01 SUB #00 SWP #000c MUL2 ADD2
+	#0009 ADD2
+	STA
+	JMP2r
+
+( -- : the gutter column — cleared, then one glyph per span row )
+@paint-gutter ( -- )
+	;ann/n LDA #00 EQU ?&done
+	( the gutter needs a margin column to live in )
+	;view/x0 LDA2 #0000 EQU2 ?&done
+	#00 ;tmp/i STA
+	&clr
+		;tmp/i LDA ;view/rows LDA LTH #00 EQU ?&glyphs
+		;view/x0 LDA2 #0001 SUB2 #0008 MUL2
+		.Screen/x DEO2
+		;view/y0 LDA2 ;tmp/i LDA #00 SWP ADD2 #0010 MUL2
+		.Screen/y DEO2
+		;gfx-solid .Screen/addr DEO2
+		#40 .Screen/sprite DEO
+		;tmp/i LDA INC ;tmp/i STA
+		!&clr
+	&glyphs
+		#00 ;tmp/i STA
+	&gl
+		;tmp/i LDA ;span/n LDA LTH #00 EQU ?&done
+		;spans ;tmp/i LDA #00 SWP #000c MUL2 ADD2
+		;ann/p STA2
+		( the waiting row: the layout marked the span's first line )
+		;ann/p LDA2 #0009 ADD2 LDA
+		DUP #ff EQU ?&skip
+		( the y position: the row converts, then the gutter origin adds )
+		#00 SWP
+		;view/y0 LDA2
+		ADD2 #0010 MUL2
+		.Screen/y DEO2
+		;view/x0 LDA2 #0001 SUB2 #0008 MUL2
+		.Screen/x DEO2
+		( the glyph: the record's kind picks the tile )
+		;ann/p LDA2 #0008 ADD2 LDA
+		#00 SWP #00d0 MUL2 ;annots ADD2
+		#00cd ADD2 LDA
+		#00 SWP #0008 MUL2 ;gfx-ann ADD2
+		.Screen/addr DEO2
+		#01 .Screen/sprite DEO
+		!&gnext
+	&skip
+		POP
+	&gnext
+		;tmp/i LDA INC ;tmp/i STA
+		!&gl
+	&done
+	JMP2r

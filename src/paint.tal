@@ -9,6 +9,8 @@
 	ffff ffff ffff ffff ffff ffff ffff ffff
 @gfx-under
 	0000 0000 0000 0000 0000 0000 0000 ff00
+@gfx-under-d
+	0000 0000 0000 0000 0000 0000 0000 aa00
 
 ( title-buf and the pc scratch live in vars.tal's register file )
 
@@ -119,10 +121,27 @@
 		;pc/f LDA #40 ORA
 		.Screen/sprite DEO
 		&bare
-			( the link underline rides on both kinds of cells )
-			;pc/st LDA #08 AND ?&under
-			POP
-			JMP2r
+		( the annotation underline wins over the link's: the author
+		  layer picks solid or dotted — 11.7 )
+		;pc/st LDA #20 AND ?&ann-under
+		( the link underline rides on both kinds of cells )
+		;pc/st LDA #08 AND ?&under
+		POP
+		JMP2r
+		&ann-under
+			;ann/l LDA #01 EQU ?&ann-dotted
+			;gfx-under .Screen/addr DEO2
+			!&ann-blend
+			&ann-dotted
+				;gfx-under-d .Screen/addr DEO2
+			&ann-blend
+				;pc/yy LDA2 .Screen/y DEO2
+				;pc/xx LDA2 .Screen/x DEO2
+				( transparent blends: the glyph just drawn must
+				  survive the tile's blank rows )
+				;pc/f LDA #05 MUL #40 ORA
+				.Screen/sprite DEO
+				JMP2r
 			&under
 				POP
 				;gfx-under .Screen/addr DEO2
@@ -194,6 +213,8 @@
 	( the run's end is the next page's start )
 	SWP2 ;page/next-lo STA2
 	;page/next-hi STA2
+	( the gutter glyphs ride the resolved spans — 11.5 )
+	paint-gutter
 	JMP2r
 
 ( -- : the header band — a toast over the title, indicator at the

@@ -8,39 +8,89 @@ release yet, so everything lives under Unreleased.
 
 ### Added
 
-- The deep-link contract (reader.md §5.8, §10, §11.8): activating a link
-  resolves its target — a `#slug` anchors internally (toast stub until the
-  ToC slice), `http:`/`gemini:` toast the URL until the fetch machinery
-  lands, any other scheme dispatches verbatim as the `to:` slug, and a
-  relative path opens against the current document's directory. A relative
-  target under `notes/` that does not exist escalates as the keyed open
-  request `to:edit` + `path:` — one message, one File write to `sys/plumb`;
-  a bare Varvara host without a `sys/` tree toasts `[ NO PLUMB ]` instead.
-  Existing relative targets push the current document onto an eight-entry
-  document stack and open; Backspace pops it and restores the page. `q`
-  exits through the bare exit plumb `to:<return>`, defaulting to
-  `launcher` and overridable by the open request's `return:` key. Inbound
-  deep links arrive as console argv and as the host-written `open` file
-  (consumed and deleted at reset; its `path:`, `cursor:`, `page:` and
-  `return:` keys feed the loader, the seek/jump and the exit slug).
+- The deep-link contract (reader.md 5.8, 10, 11.8). Activating a link
+  resolves its target. A `#slug` anchors internally (a toast stub until
+  the ToC slice). An `http:` or `gemini:` target toasts the URL until
+  the fetch machinery lands. Any other scheme dispatches verbatim as
+  the `to:` slug. A relative path opens against the current document's
+  directory. A relative target under `notes/` that does not exist
+  escalates as the keyed open request `to:edit` plus `path:`. One
+  message makes one File write to `sys/plumb`. A bare Varvara host
+  without a `sys/` tree toasts `[ NO PLUMB ]` instead. Existing
+  relative targets push the current document onto an eight-entry
+  document stack and open. Backspace pops it and restores the page.
+  The `q` key exits through the bare exit plumb `to:<return>`. The
+  return slug defaults to `launcher` and the open request's `return:`
+  key overrides it. Inbound deep links arrive as console argv and as
+  the host-written `open` file. The loader consumes and deletes that
+  file at reset. Its `path:`, `cursor:`, `page:` and `return:` keys
+  feed the loader, the seek and jump, and the exit slug.
+- The annotation read side (reader.md 11). The loader hashes the file
+  head for `doc_hash` (the 11.3 staleness identity, cycle budgeted at
+  64 bytes as v1). It reads the two mirrored sidecars
+  `sys/annotations/<relative-path>.rec` and `sys/margin/<
+  relative-path>.rec` and parses their recfile records into a fixed
+  16-record table. The 11.3 normalizer reduces the Markdown subset to
+  normalized plain text (emphasis and backticks strip away, the
+  heading and quote markers strip at the line start, `[label](target)`
+  reduces to `label`, curly quotes map to ASCII, en and em dashes map
+  to `-`, whitespace runs collapse to one space, and the stream trims).
+  Resolution takes the fast path when the record's `doc_hash` matches
+  the open file and its `offset` sits in the first window: the byte
+  slice normalizes to the anchor's normalized form. The fallback walks
+  word starts and scores candidates against the record's normalized
+  `prefix`. Records that match nothing flag unanchored and stay.
+  Resolved records mark spans that paint an underline in the cells and
+  show the kind's glyph in the 1-column gutter (the 11.5 sheet of
+  eight 8x8 tiles, compiled into the ROM). The author layer picks the
+  underline style: solid for user and shared marginalia, dotted for
+  agent marginalia (11.7).
 
 ### Fixed
 
 - NUL terminators written after a computed address pushed the address
-  before the value (`#00 SWP STA` inserts the value between the address
-  bytes, so the store's address is `lo<<8` and its value the pointer's
-  high byte) — in `open-consume`/`open-parse` (stage, key and return
-  buffers), the document-stack path copies, `link-add`'s arena separator
-  and the link resolver's slug store. The link resolver's store landed on
-  `plumb-send`'s own code (the cursor's high byte over the `LIT` at
-  0x0e00), executing a corrupted opcode that ended the mouse vector
-  before the `sys/plumb` write — keyed sends staged correctly and never
-  wrote. Every site now pushes the value first, then the address.
+  before the value. The `#00 SWP STA` form inserts the value between
+  the address bytes, so the store's address is `lo<<8` and its value
+  the pointer's high byte. The sites sat in `open-consume` and
+  `open-parse` (the stage, key and return buffers), the document-stack
+  path copies, `link-add`'s arena separator and the link resolver's
+  slug store. The link resolver's store landed on `plumb-send`'s own
+  code (the cursor's high byte over the `LIT` at 0x0e00) and executed
+  a corrupted opcode that ended the mouse vector before the
+  `sys/plumb` write. Keyed sends staged correctly and never wrote.
+  Every site now pushes the value first, then the address.
 - `link/n` was declared one byte while every call site drives it as a
-  short; `link/focus` shared the counter's only cell, so each focus
+  short. `link/focus` shared the counter's only cell, so each focus
   store reset the hitbox count and later links silently missed (the
   verbatim dispatch no-op'd after an escalation). The counter is now a
   real short with the focus byte on its own cell.
+- The code outgrew the 0x0100-0x37ff band and overwrote the page ring,
+  the document stack and the hitbox table at 0x3000+. Every static that
+  sat at 0x3000+ moved up 0x900 (the ring now lives at 0x3900), and the
+  doc-open's stat buffer moved with the io stage to 0x5900. A full-image
+  RAM-versus-ROM diff now reports zero writes into the code region.
+- The span table grew from 8 to 12 bytes per entry (the record link and
+  the gutter row ride the spare bytes). The old `span-add` wrote its
+  `shi` field one byte off, which zeroed every span's start, and its
+  end offsets clobbered the start of the next field. The stride is now
+  12 bytes in every reader.
+- `hex-nib` rejected the lowercase letters a through f, so the
+  `doc_hash: ` values of the annotation sidecars never parsed. The
+  16-character rendering is lowercase by spec (11.3) and now maps
+  correctly.
+- The annotation resolver's loop index shared `ann/i` with `ann-key`'s
+  table park, so the resolve guard read a stale pointer and ran zero
+  records. The loop now has its own cell.
+- The annotation field parser left one byte on the working stack per
+  field (the `LTH2 #00 EQU` guard leaked the flag's high byte, the
+  `ann-key` length conversion used the byte-to-short idiom where a
+  `NIP` was needed, and `dec-parse` results stored as one byte kept the
+  value's high byte). Every stack now returns clean.
+- The annotation record's `kind:` token and the resolved flag wrote
+  through byte-swapped addresses (`SWP` before `STA` on a
+  `[value, address]` stack), so kinds landed outside the record and
+  the resolver's span never linked. The stores now push the value
+  first, then the address.
 - Hitbox registration ran during `page-count`'s estimation walks and
   nothing ever reset the table: every render pass appended a full set of
   duplicate entries (docstack returns showed 12 hitboxes for 3 links)

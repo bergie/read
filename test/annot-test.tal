@@ -1,0 +1,162 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( annot-test.tal — the 11.3 text normalizer and the recfile sidecar
+  parser, against known vectors. Runs under the vendored tap harness:
+  uxncli build/annot-test.rom )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	( norm: emphasis strips, text keeps )
+	;norm-buf #90 norm-dst
+	;s-n1 #000b norm-from
+	;norm/n LDA #09 EQU
+	;norm-buf ;e-n1 #0009 mem-eq
+	AND ;m-n1 tap-ok
+	( norm: the link reduces to its label )
+	;norm-buf #90 norm-dst
+	;s-n2 #000f norm-from
+	;norm/n LDA #05 EQU
+	;norm-buf ;e-n2 #0005 mem-eq
+	AND ;m-n2 tap-ok
+	( norm: the em dash maps to - )
+	;norm-buf #90 norm-dst
+	;s-n3 #0005 norm-from
+	;norm/n LDA #03 EQU
+	;norm-buf ;e-n3 #0003 mem-eq
+	AND ;m-n3 tap-ok
+	( norm: whitespace runs collapse to one space )
+	;norm-buf #90 norm-dst
+	;s-n4 #0005 norm-from
+	;norm/n LDA #03 EQU
+	;norm-buf ;e-n4 #0003 mem-eq
+	AND ;m-n4 tap-ok
+	( norm: the heading marker strips at the line start )
+	;norm-buf #90 norm-dst
+	;s-n5 #0006 norm-from
+	;norm/n LDA #04 EQU
+	;norm-buf ;e-n5 #0004 mem-eq
+	AND ;m-n5 tap-ok
+	( norm: the blockquote marker strips at the line start )
+	;norm-buf #90 norm-dst
+	;s-n6 #0007 norm-from
+	;norm/n LDA #05 EQU
+	;norm-buf ;e-n6 #0005 mem-eq
+	AND ;m-n6 tap-ok
+	( norm: the stream trims trailing spaces )
+	;norm-buf #90 norm-dst
+	;s-n7 #0004 norm-from
+	;norm/n LDA #02 EQU
+	;norm-buf ;e-n7 #0002 mem-eq
+	AND ;m-n7 tap-ok
+	( norm: curly quotes map to ASCII )
+	;norm-buf #90 norm-dst
+	;s-n8 #0009 norm-from
+	;norm/n LDA #05 EQU
+	;norm-buf ;e-n8 #0005 mem-eq
+	AND ;m-n8 tap-ok
+	( norm: the link's target hides and the text after it keeps )
+	;norm-buf #90 norm-dst
+	;s-n9 #0009 norm-from
+	;norm/n LDA #03 EQU
+	;norm-buf ;e-n9 #0003 mem-eq
+	AND ;m-n9 tap-ok
+	( the sidecar parses: the header stays uncounted, two records land )
+	;sidecar str-len
+	;tmp/h STA
+	POP2
+	;sidecar ;ann-stage ;tmp/h LDA #00 SWP mem-cpy
+	;tmp/h LDA #00 SWP ;ann/d STA2
+	#00 ;ann/n STA
+	#00 ;ann/hd STA
+	#00 annot-parse
+	;ann/n LDA #02 EQU ;m-rec tap-ok
+	( record 0: the anchor, the kind, the offset, the hash, the layer )
+	;annots #0018 ADD2 ;e-anch #0010 mem-eq ;m-anch tap-ok
+	;annots #00cd ADD2 LDA #04 EQU ;m-kind tap-ok
+	;annots #00c8 ADD2 LDA2 #39e4 EQU2 ;m-off tap-ok
+	;annots #00cc ADD2 LDA #10 EQU ;m-offlen tap-ok
+	( the hash: a4 f1 ... e1 04 )
+	;annots #00c0 ADD2 LDA #a4 EQU
+	;annots #00c7 ADD2 LDA #04 EQU
+	AND ;m-hash tap-ok
+	( the anchor flag rides the record, the layer stays user )
+	;annots #00cf ADD2 LDA #01 AND ;m-flag tap-ok
+	;ann/k LDA #00 EQU ;m-layer tap-ok
+	( record 1: the second annotation, kind question )
+	;annots #00d0 ADD2 #00cd ADD2 LDA #05 EQU ;m-kind2 tap-ok
+	;annots #00d0 ADD2 #0018 ADD2 ;e-anch2 #000a mem-eq ;m-anch2 tap-ok
+	tap-done
+BRK
+
+@m-n1 "norm-emphasis 00
+@m-n2 "norm-link 00
+@m-n3 "norm-dash 00
+@m-n4 "norm-ws 00
+@m-n5 "norm-heading 00
+@m-n6 "norm-quote 00
+@m-n7 "norm-trim 00
+@m-n8 "norm-curly 00
+@m-n9 "norm-after-link 00
+@m-rec "sidecar-records 00
+@m-anch "sidecar-anchor 00
+@m-kind "sidecar-kind 00
+@m-off "sidecar-offset 00
+@m-offlen "sidecar-offset-len 00
+@m-hash "sidecar-doc-hash 00
+@m-flag "sidecar-anchor-flag 00
+@m-layer "sidecar-layer 00
+@m-kind2 "sidecar-kind-2 00
+@m-anch2 "sidecar-anchor-2 00
+
+( the normalized expectations )
+@e-n1 "emph 20 "text 00
+@e-n2 "label 00
+@e-n3 "a-b 00
+@e-n4 "x 20 "y 00
+@e-n5 "Head 00
+@e-n6 "quote 00
+@e-n7 "ab 00
+@e-n8 "a 22 "q 22 "b 00
+@e-n9 "a 20 "c 00
+@e-anch "custody 20 "transfer 00
+@e-anch2 "second 20 "one 00
+
+( the normalizer inputs )
+@s-n1 "em*ph* 20 "text 00
+@s-n2 "[label](target) 00
+@s-n3 "a e2 80 94 "b 00
+@s-n4 "x 0a 0a 0a "y 00
+@s-n5 "# 20 "Head 00
+@s-n6 "> 20 "quote 00
+@s-n7 "ab 20 20 00
+@s-n8 "a e2 80 9c "q e2 80 9d "b 00
+@s-n9 "[a](b) 20 "c 00
+
+( the sidecar: a descriptor, a header, two records )
+@sidecar
+	"%rec: 20 "Annotation 0a
+	"work: 20 "urn:ietf:rfc:4838 0a
+	0a
+	"id: 20 "h-4c81e02a91f03b12 0a
+	"offset: 20 "14820,16 0a
+	"prefix: 20 "models 20 "such 20 "as 0a
+	"anchor: 20 "custody 20 "transfer 0a
+	"suffix: 20 "in 20 "delay-tolerant 0a
+	"kind: 20 "contra 0a
+	"doc_hash: 20 "a4f1c9082b77e104 0a
+	0a
+	"id: 20 "h-99aa 0a
+	"kind: 20 "question 0a
+	"anchor: 20 "second 20 "one 0a
+	00
+
+( the chain: the modules under test, the shared util, the tap
+  harness, then the register file and statics )
+~src/normal.tal
+~src/recfile.tal
+~src/annot.tal
+~src/util.tal
+~vendor/tap/tap.tal
+~src/vars.tal
