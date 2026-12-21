@@ -7,11 +7,11 @@
 @m-no-doc "No 20 "document 00
 @m-end "End 20 "of 20 "document 00
 @m-start "Start 20 "of 20 "document 00
-@m-search "Search 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-search-later2 "Search 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
 @m-links "Link 20 "listings 20 "land 20 "in 20 "a 20 "later 20 "slice 00
 @m-info "Document 20 "info 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
 @m-toc "Table 20 "of 20 "contents 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
-@m-goto "Goto 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
+@m-goto-later "Goto 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
 @m-help "Space 20 "forward 2c 20 "b 20 "back 2c 20 "q 20 "quit 00
 @m-plumb "Plumbing 20 "lands 20 "in 20 "a 20 "later 20 "slice 00
 @m-anchor "Anchor 20 "targets 20 "land 20 "in 20 "a 20 "later 20 "slice 00
@@ -116,7 +116,7 @@
 			JMP2r
 	&search
 		POP
-		;m-search str-len toast-show
+		prompt-open-search
 		JMP2r
 	&links
 		POP
@@ -132,7 +132,7 @@
 		JMP2r
 	&goto
 		POP
-		;m-goto str-len toast-show
+		prompt-open-goto
 		JMP2r
 	&help
 		POP

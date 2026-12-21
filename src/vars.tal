@@ -60,6 +60,8 @@
 @toast $1 &n $1
 @prompt $1 &n $1
 @pat $1 &n $1
+@pr &mode $1 ( 0 closed, 1 search, 2 goto )
+@pr/base $1 ( the prefix length the backspace guard keeps )
 @con $1 &mode $1 &cols $2 &rows $2
 @path $1 &len $2
 @tmp $1 &a $2 &b $2 &c $2 &d $2 &e $2 &f $2
@@ -91,7 +93,7 @@
 |e820 @link/n $2 @link/ptr $2 @link/focus $1
 @link/a $2 @link/b $2 @link/c $1 @link/d $2 @link/e1 $1
 @link/e2 $2 @link/f $2 @link/g $2 @link/h $1
-|e840 @pg/a $1 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
+|e840 @pg/a $2 @pg/b $2 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
 @pg/e $2 @pg/f $2
 @rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
 |e860 @title/len $1

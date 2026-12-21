@@ -354,6 +354,8 @@
 		paint-page
 		paint-header
 		paint-bottom
+		( the open prompt rides over the indicator row )
+		prompt-paint
 	JMP2r
 
 ( the external-url toast prefix — the §5.8 url.tsv/fetch machinery

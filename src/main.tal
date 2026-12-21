@@ -354,7 +354,13 @@ BRK
 	acts-button
 	!&paint
 	&key
-		acts-key
+		( the open prompt owns the keyboard: the line editor runs and
+		  nothing else sees the key, reader.md 5.4 )
+		;pr/mode LDA #00 EQU ?&plain
+			prompt-key
+			!&paint
+		&plain
+			acts-key
 	&paint
 		( the console front-end has no frame vector: it repaints
 		  synchronously )
@@ -401,6 +407,8 @@ BRK
 
 ( include chain: the shared library, then every module, in
   dependency order )
+( include chain: the shared library, then every module, in
+  dependency order )
 ~vendor/volvelle-lib/theme.tal
 ~src/markdown.tal
 ~src/util.tal
@@ -419,5 +427,6 @@ BRK
 ~src/pages.tal
 ~src/acts.tal
 ~src/paint.tal
+~src/prompt.tal
 ~src/lib/font.tal
 ~src/vars.tal

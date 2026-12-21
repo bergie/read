@@ -119,9 +119,15 @@ BRK
 ~src/doc.tal
 ~src/layout.tal
 ~src/inline.tal
+~src/resolve.tal
 ~src/links.tal
+~src/annot.tal
+~src/annotfields.tal
+~src/annsearch.tal
+~src/anncapture.tal
 ~src/acts.tal
 ~src/paint.tal
+~src/prompt.tal
 ~src/pages.tal
 ~src/lib/font.tal
 ~vendor/tap/tap.tal

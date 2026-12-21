@@ -1,0 +1,246 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( prompt.tal — the bottom prompt bar, reader.md 5.4: the search line
+  (`/`), the go-to-page line (`g`, an ordinal or `N%`) and the ToC
+  drawer's input share one line editor on the bottom indicator row.
+  The mode lives in pr/mode: 0 closed, 1 search, 2 goto. The line is
+  append-and-backspace — the Acme-style prompt, no cursor motion; the
+  backspace guard keeps the prefix. Enter runs the mode's action; Esc
+  closes without running. The origin's page start pushes onto the ring
+  before any jump, so `b` is the undo of every goto, reader.md 5.3.
+  The percent math rides the 64-bit block helpers: the multiply is a
+  seven-bit shift-add into the pg/c block, the divide a 32-round
+  shift-subtract. Scratch: pr/*, pg/* and spool-buf as the addend
+  block — the fetch-job staging is unwritten at this slice. )
+
+@m-goto "Goto 20 "page 3a 20 00
+@m-search "/ 00
+@m-badpg "Bad 20 "page 20 "or 20 "percent 00
+@m-search-later "Search 20 "lands 20 "with 20 "the 20 "regex 20 "slice 00
+
+( -- : open the goto line with its prefix )
+@prompt-open-goto ( -- )
+	#02 ;pr/mode STA
+	;m-goto str-len DUP ;pr/base STA ;prompt/n STA
+	;m-goto ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
+	#01 ;page/dirty STA
+	JMP2r
+
+( -- : open the search line with its prefix )
+@prompt-open-search ( -- )
+	#01 ;pr/mode STA
+	;m-search str-len DUP ;pr/base STA ;prompt/n STA
+	;m-search ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
+	#01 ;page/dirty STA
+	JMP2r
+
+( -- : close the prompt and repaint )
+@prompt-close ( -- )
+	#00 ;pr/mode STA
+	#01 ;page/dirty STA
+	JMP2r
+
+( k^ -- : the line editor for the open prompt. Printable bytes append
+  (capped at 38 so the line stays inside the row), Backspace drops the
+  last byte above the prefix, Enter runs the mode's action, Esc closes
+  without running. Everything else drops. )
+@prompt-key ( k^ -- )
+	DUP #1b EQU ?&esc
+	DUP #0d EQU ?&run
+	DUP #08 EQU ?&bs
+	DUP #20 LTH ?&drop
+	DUP #7e GTH ?&drop
+	( append, capped: 38 bytes keep the line inside the row )
+	;prompt/n LDA #26 LTH ?&room
+	!&drop
+	&room
+		;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
+		;prompt/n LDA INC ;prompt/n STA
+		#01 ;page/dirty STA
+	( the append consumed the key: return, don't fall into drop's POP )
+	JMP2r
+	&bs
+		POP
+		( the prefix never shrinks )
+		;prompt/n LDA ;pr/base LDA GTH #00 EQU ?&drop
+		;prompt/n LDA #01 SUB ;prompt/n STA
+		#01 ;page/dirty STA
+		JMP2r
+	&run
+		POP
+		;pr/mode LDA #02 EQU ?&do-goto
+		#01 EQU ?&do-search
+		JMP2r
+		&do-goto
+			prompt-close
+			prompt-goto-run
+			JMP2r
+		&do-search
+			prompt-close
+			prompt-search-run
+			JMP2r
+	&esc
+		POP
+		prompt-close
+	JMP2r
+	&drop
+	POP
+	JMP2r
+
+( -- : run the goto line: `N` replays the layout to the Nth page, a
+  `N%` tail seeks the byte offset. The origin's page start pushes onto
+  the ring only after the parse succeeds. The prefix (the `Goto page:`
+  head) fails the decimal parse and falls through to the invalid
+  toast, the origin un-pushed. )
+@prompt-goto-run ( -- )
+	#41 .Console/write DEO
+	( the tail: a percent ? the last byte sits at prompt/n - 1 )
+	;prompt/n LDA #01 SUB #00 SWP ;prompt-buf ADD2 LDA #25 EQU ?&pct
+	( the ordinal: the decimal after the prefix, the length the rest )
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	;prompt/n LDA ;pr/base LDA SUB #00 SWP
+	dec-parse
+	#42 .Console/write DEO
+	DUP2 #0000 EQU2 ?&invalid
+	prompt-close
+	( the origin rides the ring before the jump )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	pages-goto
+	#43 .Console/write DEO
+	JMP2r
+	&pct
+		( the count: the decimal up to the tail — the length passes
+		  as the byte dec-parse pops, NIP drops the short's high byte )
+		;prompt-buf ;pr/base LDA #00 SWP ADD2
+		;prompt/n LDA #00 SWP ;pr/base LDA #00 SWP SUB2 #0001 SUB2
+		NIP
+		dec-parse
+		DUP2 #0000 EQU2 ?&invalid
+		prompt-close
+		prompt-goto-pct
+		JMP2r
+	&invalid
+		POP2
+		;m-badpg str-len toast-show
+	JMP2r
+
+( n* -- : the percent tail: the byte offset = the size times the count
+  over 100, then the straight seek. The origin rides the ring only
+  after the parse. )
+@prompt-goto-pct ( n* -- )
+	( the count parks while the size pair pushes under it — the mul's
+	  shape is size-lo, size-hi, count on top. rg/s is free: no ring op
+	  runs between here and the seek's push. )
+	;rg/s STA
+	;doc/size-lo LDA2
+	;doc/size-hi LDA2
+	;rg/s LDA
+	pr-mul100
+	pr-div100
+	( the origin rides the ring before the jump )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	pages-seek
+	JMP2r
+
+( size-lo size-hi n^ -- rlo rhi : the 32-bit size times a 0..100
+  count, MSB-first shift-add over the 64-bit block helpers. The
+  accumulator is the pg/c block (four shorts, the top two zeroed —
+  the 32-bit result rides the low pair); the addend block stages the
+  size in spool-buf. The scratch is not live across this call. )
+@pr-mul100 ( size-lo size-hi n^ -- rlo rhi )
+	;pg/a STA
+	( the addend block: the size, then two zero shorts )
+	;spool-buf INC2 INC2 STA2
+	;spool-buf STA2
+	#0000 ;spool-buf #0004 ADD2 STA2
+	#0000 ;spool-buf #0006 ADD2 STA2
+	( the accumulator zeroed )
+	#0000 ;pg/c STA2
+	#0000 ;pg/d STA2
+	#0000 ;pg/e STA2
+	#0000 ;pg/f STA2
+	( the count's bits 6..0, MSB first )
+	#40
+	&bits
+		( the acc doubles )
+		;pg/c shl-64
+		( the count's bit set ? acc += the size )
+		DUP ;pg/a LDA AND ?&take
+		!&shift
+		&take
+			;spool-buf ;pg/c add-64
+		&shift
+			( the mask halves )
+			#01 SFT DUP ?&bits
+	POP
+	( the 32-bit result rides the block's low pair )
+	;pg/c LDA2
+	JMP2r
+
+( lo* hi* -- qlo qhi : the 32-bit divide by 100, the in-place
+  shift-subtract long division over the pg/c block's low pair: the
+  value parks in the block's high shorts, the quotient bits fill the
+  vacated low bits as the block shifts left. The remainder byte lives
+  in pg/a — it never passes 199. )
+@pr-div100 ( slo shi -- qlo qhi )
+	#00 ;pg/a STA
+	#0000 ;pg/c STA2
+	#0000 ;pg/d STA2
+	;pg/f STA2
+	;pg/e STA2
+	#0020 #00
+	&bits
+		( rem = rem<<1 | the block's top bit )
+		;pg/a LDA #01 SFT
+		;pg/f LDA #80 AND #07 SFT ORA
+		;pg/a STA
+		( the block shifts left )
+		;pg/c shl-64
+		( rem >= 100 ? rem -= 100 and the quotient's bit sets )
+		;pg/a LDA #64 LTH ?&nosub
+			#64 ;pg/a SUB
+			#01 ;pg/c ORA
+		&nosub
+		INC
+		DUP #20 LTH ?&bits
+	POP
+	( the quotient rides the block's low pair )
+	;pg/c LDA2
+	JMP2r
+
+( -- : run the search line — lands with the vendored regex module's
+  slice; the stub toasts until then. )
+@prompt-search-run ( -- )
+	;m-search-later str-len toast-show
+	JMP2r
+
+( -- : paint the open prompt over the bottom indicator row: the line
+  in video inversion. A closed prompt paints nothing. )
+@prompt-paint ( -- )
+	;pr/mode LDA #00 EQU ?&done
+	( the bottom row: y0 + rows )
+	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2
+	;pc/y STA2
+	( the inverted band across the row )
+	#00 ;pc/j STA
+	&band
+		;pc/j LDA #00 SWP
+		;sys/w LDA2 #0008 DIV2
+		LTH2 ?&band-put
+		!&band-done
+		&band-put
+			;pc/j LDA #00 SWP #0008 MUL2
+			.Screen/x DEO2
+			;pc/y LDA2 #0010 MUL2 .Screen/y DEO2
+			;gfx-solid .Screen/addr DEO2
+			#41 .Screen/sprite DEO
+			;pc/j LDA INC ;pc/j STA
+			!&band
+	&band-done
+	( the line: x0, the buffer's bytes, style 0x81 = inverted ink )
+	;view/x0 LDA2
+	;pc/y LDA2
+	#81
+	;prompt-buf
+	paint-str
+	&done
+	JMP2r

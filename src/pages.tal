@@ -206,20 +206,25 @@
 		paint-view
 	JMP2r
 
-( n^ -- : jump to the 1-based page number by replaying the layout )
-@pages-goto ( n^ -- )
-	#01 SUB ;pg/a STA
+( n* -- : jump to the 1-based page number by replaying the layout.
+  The counter widens to a short — the spec's `g` names pages past 255
+  in long-form books, and the deep-link `pN` already parses a short. )
+@pages-goto ( n* -- )
+	( the ordinal parks for the indicator: the walk consumes the
+	  working count in pg/a )
+	;pg/b STA2
+	;pg/b LDA2 #0001 SUB2 ;pg/a STA2
 	( the walk position: offset 0 )
 	#0000 ;pg/lo STA2
 	#0000 ;pg/hi STA2
 	&walk
-		;pg/a LDA #00 EQU ?&at-page
+		;pg/a LDA2 #0000 EQU2 ?&at-page
 		( one page counted without painting )
 		#0000 ;lay/paint STA2
 		;pg/lo LDA2 ;pg/hi LDA2 layout-run
 		SWP2 ;pg/lo STA2
 		;pg/hi STA2
-		;pg/a LDA #01 SUB ;pg/a STA
+		;pg/a LDA2 #0001 SUB2 ;pg/a STA2
 		( the walk hit the end ? clamp at the last page )
 		;pg/lo LDA2 ;pg/hi LDA2
 		;doc/size-lo LDA2 ;doc/size-hi LDA2
@@ -228,5 +233,7 @@
 	&at-page
 		;pg/lo LDA2 ;page/cur-lo STA2
 		;pg/hi INC LDA ;page/cur-hi INC STA
+		( the indicator follows the goto )
+		;pg/b LDA2 ;page/ord STA2
 		paint-view
 	JMP2r
