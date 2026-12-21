@@ -1,5 +1,5 @@
 .POSIX:
-.PHONY: all rom test check lint clean run
+.PHONY: all rom test check lint analyze clean run
 
 # read.rom — Volvelle paginated reader (reader.md, 100K; this repo 90K).
 # Make + POSIX tools + a stock Varvara VM, nothing else (utility.md 6.3):
@@ -82,6 +82,21 @@ test:
 # Module discipline (app.md 8): every .tal module stays under 200
 # non-blank lines (comments count). The entry point and the test suites
 # are warned only.
+# Dev-time static analysis (advisory, not on the build path): the
+# pi-uxn linters over the whole include tree — source rules plus
+# whole-program stack inference over the assembled bytes. Needs Node and
+# a pi-uxn install; skips silently when either is absent, so the
+# zero-install build path never sees it. Accepted findings live in
+# analyze-baseline.txt (see its header for the triage notes).
+PIUXN ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn
+
+analyze:
+	@if ! command -v node >/dev/null 2>&1 || [ ! -f "$(PIUXN)/scripts/lint.mjs" ]; then \
+		echo "analyze: skipped (node or pi-uxn not found; set PIUXN)"; \
+	else \
+		node $(PIUXN)/scripts/lint.mjs src/main.tal app --baseline analyze-baseline.txt; \
+	fi
+
 lint:
 	@rc=0; \
 	for f in $(TALS) $(TESTS); do \

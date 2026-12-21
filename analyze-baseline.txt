@@ -1,0 +1,77 @@
+# analyze-baseline — the static-analysis adoption snapshot (pi-uxn scripts/lint.mjs).
+# One accepted finding per line: `file: rule: @routine`. Line numbers are
+# deliberately absent; findings whose key starts with a listed line are
+# suppressed. Burn entries down as the findings are fixed.
+#
+# Needs triage (the next audit round — the JSI resolution made these
+# routines verifiable and surfaced them):
+# - doc-open / docstack-push / open-consume / on-console / on-controller:
+#   signature drift and per-path leaks in the load and input paths.
+# - inline-byte / inline-sep / hl-walk / layout-run / pages-prev-4k /
+#   open-apply / open-parse: per-path depth divergences.
+# - the vendored theme module's `( -> )` comments read as bare tokens.
+# - INDIRECT_CALL infos: jump tables and computed dispatch are by design.
+# - MODULE_TOO_LARGE: the active modules over the 200-line cap (the
+#   repo's own make lint already reports these).
+src/acts.tal: EXIT_DIVERGENCE: @acts-key:
+src/acts.tal: INDIRECT_CALL: @m-anchor:
+src/acts.tal: INDIRECT_CALL: @m-cannot:
+src/acts.tal: INDIRECT_CALL: @m-ds-empty:
+src/acts.tal: INDIRECT_CALL: @m-end:
+src/acts.tal: INDIRECT_CALL: @m-info:
+src/acts.tal: INDIRECT_CALL: @m-no-doc:
+src/anncapture.tal: EXIT_DIVERGENCE: @hl-walk:
+src/anncapture.tal: INDIRECT_CALL: @m-hl-empty:
+src/anncapture.tal: INDIRECT_CALL: @s-comma:
+src/anncapture.tal: INDIRECT_CALL: @s-dash:
+src/anncapture.tal: INDIRECT_CALL: @s-f-anchor:
+src/anncapture.tal: INDIRECT_CALL: @s-h:
+src/anncapture.tal: INDIRECT_CALL: @s-work-uri:
+src/anncapture.tal: MODULE_TOO_LARGE: file
+src/anncapture.tal: PATH_DIVERGENCE: @hl-capture+100:
+src/anncapture.tal: PATH_DIVERGENCE: @hl-walk+58:
+src/annot.tal: INDIRECT_CALL: @s-ann-dir:
+src/annot.tal: INDIRECT_CALL: @s-margin-dir:
+src/annot.tal: INDIRECT_CALL: @s-rec-ext:
+src/doc.tal: EXIT_DIVERGENCE: @doc-open:
+src/doc.tal: MODULE_TOO_LARGE: file
+src/doc.tal: PATH_DIVERGENCE: @doc-open+378:
+src/doc.tal: SIGNATURE_MISMATCH: @doc-open:
+src/inline.tal: EXIT_DIVERGENCE: @inline-byte:
+src/inline.tal: EXIT_DIVERGENCE: @inline-sep:
+src/inline.tal: INDIRECT_CALL: @inline-put:
+src/inline.tal: MODULE_TOO_LARGE: file
+src/inline.tal: PATH_DIVERGENCE: @inline-flush+131:
+src/layout.tal: INDIRECT_CALL: @lay-cell:
+src/layout.tal: INDIRECT_CALL: @layout-run:
+src/layout.tal: MODULE_TOO_LARGE: file
+src/layout.tal: PATH_DIVERGENCE: @layout-run+501:
+src/links.tal: MODULE_TOO_LARGE: file
+src/main.tal: EXIT_DIVERGENCE: @on-console:
+src/main.tal: EXIT_DIVERGENCE: @open-apply:
+src/main.tal: INDIRECT_CALL: @open-name:
+src/main.tal: INDIRECT_CALL: @s-return:
+src/main.tal: MODULE_TOO_LARGE: file
+src/main.tal: PATH_DIVERGENCE: @on-controller+23:
+src/main.tal: PATH_DIVERGENCE: @on-mouse+32:
+src/main.tal: PATH_DIVERGENCE: @on-reset+138:
+src/main.tal: PATH_DIVERGENCE: @open-consume+42:
+src/main.tal: PATH_DIVERGENCE: @open-parse+412:
+src/main.tal: SIGNATURE_MISMATCH: @on-console:
+src/main.tal: SIGNATURE_MISMATCH: @on-controller:
+src/main.tal: SIGNATURE_MISMATCH: @open-consume:
+src/pages.tal: MODULE_TOO_LARGE: file
+src/pages.tal: PATH_DIVERGENCE: @pages-prev-4k+59:
+src/paint.tal: INDIRECT_CALL: @empty-msg:
+src/paint.tal: INDIRECT_CALL: @gfx-solid:
+src/paint.tal: INDIRECT_CALL: @paint-indicator:
+src/paint.tal: INDIRECT_CALL: @sk-info:
+src/paint.tal: MODULE_TOO_LARGE: file
+src/plumb.tal: INDIRECT_CALL: @plumb-path-key:
+src/plumb.tal: INDIRECT_CALL: @plumb-to:
+src/resolve.tal: INDIRECT_CALL: @gfx-ann:
+src/util.tal: INDIRECT_CALL: @dec-store:
+src/util.tal: MODULE_TOO_LARGE: file
+vendor/volvelle-lib/theme.tal: INDIRECT_CALL: @theme-day:
+vendor/volvelle-lib/theme.tal: INDIRECT_CALL: @theme-night:
+vendor/volvelle-lib/theme.tal: INDIRECT_CALL: @theme-path:
