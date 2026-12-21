@@ -242,16 +242,17 @@
 		( shift = (3 - i) * 4, then x >> shift )
 		#03 ;tmp/b LDA SUB #00 SWP #04 MUL
 		;tmp/c STA2
-		;tmp/d LDA2 ;tmp/c LDA SFT2 #0f AND
-		DUP #0a LTH ?&d
-		#57 ADD !&st
+		;tmp/d LDA2 ;tmp/c LDA SFT2
+		#000f AND2
+		DUP2 #000a LTH2 ?&d
+		#0057 ADD2 !&st
 		&d
-			#30 ADD
+			#0030 ADD2
 		&st
+		NIP
 		;tmp/a LDA2 ;tmp/b LDA #00 SWP ADD2 STA
 		;tmp/b LDA INC DUP ;tmp/b STA
 		#04 LTH ?&loop
-		POP
 		#00 ;tmp/a LDA2 #0004 ADD2 STA
 		#0004
 	JMP2r

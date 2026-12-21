@@ -27,7 +27,6 @@
 @s-header "%rec: 20 "Annotation 0a 0a "work: 20 "work:bergie/ 0a 0a 00
 @s-header-len #26 00 ( the header byte count )
 @s-h "h- 00
-@ann-w/hex $10 ( the decimal/hex staging )
 
 ( -- : enter highlight mode — the selection collapses to the first
   word of the page: a = b = the page's first word's extent )
@@ -246,30 +245,39 @@
 @ann-w-fields ( -- )
 	( the staging pointer resets )
 	;ann-w-stage ;ann-w/buf STA2
-	#00 ;ann-w/n STA
+	#0000 ;ann-w/n STA2
 	( the fields write through the ann-w-field helper: the key and
 	  the value both NUL-terminated staging strings )
 	( id: h- + the 16 hex of the 8 id bytes )
 	;s-f-id ann-w-puts
-	;s-h ann-w-puts
-	;ann-w/id ;ann-w/hex hex-store
-	POP2
+	( the id = the fnv's four words: one hex-store call per word,
+	  each to its own quadrant of the hex staging, len popped )
+	;ann-w/id LDA2 ;ann-w/hex hex-store POP2
+	;ann-w/id INC2 LDA2 ;ann-w/hex #0004 ADD2 hex-store POP2
+	;ann-w/id #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 hex-store POP2
+	;ann-w/id #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 hex-store POP2
 	;ann-w/hex ann-w-puts
 	ann-w-nl
 	( created: the ISO-8601 stamp builds from the DateTime fields —
   the year rides as a short, the rest as bytes, each zero-padded )
 	;s-f-created ann-w-puts
-	#0000 .DateTime/year DEI2 dec-store POP
+	.DateTime/year DEI2 ;fmt-a dec-store POP
+	;fmt-a ann-w-puts
 	;s-dash ann-w-puts
-	#0000 .DateTime/month DEI ts-pad2
+	.DateTime/month DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
 	;s-dash ann-w-puts
-	#0000 .DateTime/day DEI ts-pad2
+	.DateTime/day DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
 	;s-T ann-w-puts
-	#0000 .DateTime/hour DEI ts-pad2
+	.DateTime/hour DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
 	;s-colon ann-w-puts
-	#0000 .DateTime/minute DEI ts-pad2
+	.DateTime/minute DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
 	;s-colon ann-w-puts
-	#0000 .DateTime/second DEI ts-pad2
+	.DateTime/second DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
 	;s-Z ann-w-puts
 	ann-w-nl
 	( offset: start,length — the selection's off32 pair as decimal )
@@ -311,12 +319,15 @@
 	;norm-buf ann-w-puts-n
 	ann-w-nl
 	( kind: the token from the table, walked to the ann-w/kind index )
-	;ann-w/kind LDA ;ann-w/buf LDA2 ann-w-kind
+	;ann-w/buf LDA2 ;ann-w/kind LDA ann-w-kind
 	ann-w-nl
-	( doc_hash: the open file's hash, 16 hex )
+	( doc_hash: the open file's hash, 16 hex — four words, one
+	  hex-store call per word, each to its own quadrant )
 	;s-f-hash ann-w-puts
-	;doc/hash ;ann-w/hex hex-store
-	POP2
+	;doc/hash LDA2 ;ann-w/hex hex-store POP2
+	;doc/hash INC2 LDA2 ;ann-w/hex #0004 ADD2 hex-store POP2
+	;doc/hash #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 hex-store POP2
+	;doc/hash #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 hex-store POP2
 	;ann-w/hex ann-w-puts
 	ann-w-nl
 	( body: empty for a pure highlight record — the composer's body
@@ -327,8 +338,7 @@
 	  the SUB2 result rides as a byte under the address )
 	ann-w-nl
 	;ann-w/buf LDA2 ;ann-w-stage SUB2
-	NIP
-	;ann-w/n STA
+	;ann-w/n STA2
 	JMP2r
 
 ( s* -- : stage one NUL-terminated string, advancing the pointer )
@@ -341,16 +351,15 @@
 		  pointer that never left )
 		DUP2 LDA
 		DUP #00 EQU ?&done
-		STH
-		POP
+		( the byte stays under the address: the addr pushes after —
+		  the STA pops the address from the top, then the value )
 		;ann-w/buf LDA2
-		STHr
 		STA
 		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
 		INC2
 		!&loop
 	&done
-		POP2
+		POP POP2
 	JMP2r
 
 ( s* -- : the same stage — the value strings drop their NUL
@@ -361,18 +370,19 @@
 
 ( -- : one newline byte into the staging block )
 @ann-w-nl ( -- )
-	#0a STH
+	#0a
 	;ann-w/buf LDA2
-	STHr
 	STA
 	;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
 	JMP2r
 
-( idx^ buf* -- : stage the idx-th kind token — the cursor walks
+( buf* idx^ -- : stage the idx-th kind token — the cursor walks
   the table, skipping idx NULs, then stages the token bytes; the
-  parks ride tmp/c (the remaining count) and tmp/d (the byte park) )
-@ann-w-kind ( idx^ buf* -- )
+  parks ride tmp/c (the remaining count) and tmp/h (the staging dst,
+  parked from the buf arg) )
+@ann-w-kind ( buf* idx^ -- )
 	;tmp/c STA
+	;tmp/h STA2
 	;t-kind ;ann/g STA2
 	&skip
 		;tmp/c LDA #00 EQU ?&stage
@@ -402,7 +412,11 @@
 			;ann/g LDA2 INC2 ;ann/g STA2
 			!&cp
 		&cp-done
-			POP POP2
+			POP
+		( the staging cursor advances past the staged token: the
+		  buf's cell takes the tmp/h position back so the fields
+		  after the kind stage at the right offset )
+		;tmp/h LDA2 ;ann-w/buf STA2
 	JMP2r
 
 ( -- : append the staged record to the sidecar and reload — the
@@ -415,18 +429,19 @@
 	;s-ann-dir ;spool-buf #0010 mem-cpy
 	;path-buf ;spool-buf #0010 ADD2 ;path/len LDA2 mem-cpy
 	;s-rec-ext ;spool-buf #0010 ADD2 ;path/len LDA2 ADD2 #0004 mem-cpy
-	( the stage: the existing sidecar text, or a fresh header )
-	;ann-stage #0600 .File1/length DEO2
+	( the stage: the existing sidecar text, or a fresh header —
+	  the buffer address pushes once, right before the read call )
+	#0600 .File1/length DEO2
 	;spool-buf .File1/name DEO2
 	;ann-stage .File1/read DEO2
 	.File1/success DEI2
 	( zero bytes ? the fresh header stages )
 	DUP2 #0000 EQU2 ?&fresh
-	( the stage is NUL-terminated for the append scan )
-	;ann-stage ADD2 #00 SWP STA
-	( the append cursor walks to the NUL — it parks in ann-w/lo:
-	  the mem-cpy clobbers tmp/g, so the save keeps its own cell )
+	( the append cursor = the end of the read text; park it in
+	  ann-w/lo — the mem-cpy clobbers tmp/g, so the save keeps its
+	  own cell — then NUL-terminate the scan position )
 	;ann-stage ADD2 ;ann-w/lo STA2
+	#00 ;ann-w/lo LDA2 STA
 	!&append
 	&fresh
 		POP2
@@ -438,9 +453,10 @@
 		;ann-w/lo STA2
 	&append
 	( the composed record appends at the cursor )
-	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA #00 SWP mem-cpy
-	( the write: the total = the cursor minus the stage — the record
-	  is already inside )
+	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA2 mem-cpy
+	( the cursor advances past the record, then the write total =
+	  the cursor minus the stage )
+	;ann-w/lo LDA2 ;ann-w/n LDA2 ADD2 ;ann-w/lo STA2
 	;ann-w/lo LDA2 ;ann-stage SUB2
 	;ann-w/n STA2
 	;ann-w/n LDA2 .File1/length DEO2

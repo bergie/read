@@ -147,15 +147,17 @@
 @hl/normn $1 ( the captured anchor's normalized length )
 |ee00 @hl-norm $50 ( the captured anchor's normalized form )
 @ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
-@ann-w/n $1 ( the composed record's byte count )
+@ann-w/n $2 ( the composed record's byte count )
 @ann-w/id $8 ( the composing record's fnv id bytes )
 @ann-w/rect $2 ( the record being composed in the table, or 0 )
 @ann-w/slot $1 ( the table slot under composition, ff when appending )
 @ann-w/kind $1 ( the composer's selected kind index )
 @ann-w/kcur $1 ( the kind selector's cursor )
 @ann-w/last $1 ( the last recfile byte written )
+@ann-w/hex $14 ( the 16-hex-digit staging, plus room for the NUL )
 @ann-w/lo $2 @ann-w/hi $2 ( the composer's scratch offsets )
-|ee80 @ann-w-stage $780 ( the sidecar rewrite staging, 1920 bytes )
+|ee80 @ann-w-stage $3f8 ( the sidecar rewrite staging, 1016 bytes —
+  the room ends where the records table begins at 0xf278 )
 
 ( -- static regions -- )
 @theme/polar $1 @theme/user-pol $1 @theme/user $6
