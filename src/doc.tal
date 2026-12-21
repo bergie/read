@@ -246,7 +246,7 @@
 	STA
 	!&bump
 	&p-long
-		;path-buf ;doc/c LDA2 #0004 ADD2 #007b #00 SWP mem-cpy
+		;path-buf ;doc/c LDA2 #0004 ADD2 #7b #00 SWP mem-cpy
 		#00 ;doc/c LDA2 #007b ADD2 STA
 	&bump
 	;ds/n LDA INC ;ds/n STA
