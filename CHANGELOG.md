@@ -19,12 +19,16 @@ release yet, so everything lives under Unreleased.
   view. The prompt captures the keyboard while open, reader.md 5.4.
   The prompt verifies end-to-end on the machine for small documents
   (the percent seek, the ring undo, the search's pattern persist);
-  two open items for the next round, both needing the
-  per-instruction trace: (1) on the 44KB fixture the goto's layout
-  replay lands at 0 instead of the page start (the seek's identical
-  walk works — the difference is inside pages-goto's own at-page
-  path); (2) the search run's tail carries a WST_UNDERFLOW at the
-  persist's mem-cpy boundary. The suite include chains also deduped and completed (the
+  the root cause found: the fork-built ROM's references in the
+  reader's modules resolve to wrong addresses — `pg/hi` compiles to
+  `0xe7e7` (lay/paint's address) — the fork's ref-name storage points
+  into the source buffer, and the include-resume's parent re-read
+  clobbers the module-refs' names (the same-tree pi-assembler build
+  resolves everything correctly; the fork-built ROM carries 13
+  self-referential JMI+0 bytes where the pi build carries none).
+  This is the fork's include-resume bug for a flat include list in
+  one parent — the editor's linear include chain avoids it. The fix
+  is a fork-internal change or a build-path decision. The suite include chains also deduped and completed (the
   fork's include-resume breaks on duplicate sibling includes, and
   several suites were silently resolving missing modules to `ffff` —
   the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
