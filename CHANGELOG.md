@@ -17,15 +17,14 @@ release yet, so everything lives under Unreleased.
   from the editor bundle, the recoverable-error patch included) and
   runs against the NUL-terminated window; the match span seeks the
   view. The prompt captures the keyboard while open, reader.md 5.4.
-  The ordinal goto verifies end-to-end on the machine; the percent
-  seek lands correctly (the 50% of a 656-byte doc seeks the mid
-  page); the search opens, edits and persists the pattern (pat-buf
-  verified: the copy lands), compiles with the vendored engine, and
-  its match-seek path is wired — one fault remains at the persist
-  block's mem-cpy boundary (the fault pc = mem-cpy+11, the tmp/e
-  store, with the machine's WST_UNDERFLOW: the persist's arg order
-  vs the mem-cpy's pop order needs the per-instruction trace to pin;
-  the next round's first item). The suite include chains also deduped and completed (the
+  The prompt verifies end-to-end on the machine for small documents
+  (the percent seek, the ring undo, the search's pattern persist);
+  two open items for the next round, both needing the
+  per-instruction trace: (1) on the 44KB fixture the goto's layout
+  replay lands at 0 instead of the page start (the seek's identical
+  walk works — the difference is inside pages-goto's own at-page
+  path); (2) the search run's tail carries a WST_UNDERFLOW at the
+  persist's mem-cpy boundary. The suite include chains also deduped and completed (the
   fork's include-resume breaks on duplicate sibling includes, and
   several suites were silently resolving missing modules to `ffff` —
   the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
