@@ -1,5 +1,6 @@
+.DS_Store
 build/
+edit.state
+gdoc*.md
 rom/
 toolchain/
-edit.state
-.DS_Store
