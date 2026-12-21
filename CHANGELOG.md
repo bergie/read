@@ -20,10 +20,12 @@ release yet, so everything lives under Unreleased.
   The ordinal goto verifies end-to-end on the machine; the percent
   seek lands correctly (the 50% of a 656-byte doc seeks the mid
   page); the search opens, edits and persists the pattern (pat-buf
-  verified), compiles with the vendored engine, and its match-seek
-  path is wired — the search run's tail still carries one byte/short
-  imbalance at the compile call that the per-instruction trace pins
-  in the next round. The suite include chains also deduped and completed (the
+  verified: the copy lands), compiles with the vendored engine, and
+  its match-seek path is wired — one fault remains at the persist
+  block's mem-cpy boundary (the fault pc = mem-cpy+11, the tmp/e
+  store, with the machine's WST_UNDERFLOW: the persist's arg order
+  vs the mem-cpy's pop order needs the per-instruction trace to pin;
+  the next round's first item). The suite include chains also deduped and completed (the
   fork's include-resume breaks on duplicate sibling includes, and
   several suites were silently resolving missing modules to `ffff` —
   the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
