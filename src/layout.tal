@@ -163,6 +163,13 @@
 		;ann/p LDA2 #0009 ADD2
 		STA
 	&paint
+	( the 5.7 highlight capture: a cell inside the live selection
+	  paints inverted — the extents live in hl/a..b, walked by word )
+	;hl/on LDA #00 EQU ?&no-hl
+	;lay/clo LDA2 ;hl/a-lo LDA2 LTH2 ?&no-hl
+	;hl/b-lo LDA2 ;lay/clo LDA2 LTH2 ?&no-hl
+	;lay/buf-st LDA #80 ORA ;lay/buf-st STA
+	&no-hl
 	( absolute cell coords: the content offset rides in )
 	;view/x0 LDA2 ;lay/x LDA #00 SWP ADD2
 	;view/y0 LDA2 ;lay/y LDA #00 SWP ADD2

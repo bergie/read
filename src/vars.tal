@@ -136,6 +136,27 @@
 |ec78 @ann-stage $600 ( the sidecar read staging )
 |f278 @annots $d00 ( 16 x 208-byte annotation records )
 
+( the annotation write side: the 5.7 highlight capture and the 11.8
+  record composer. The capture walks the page's rendered cells, so the
+  selection rides cell offsets; the record writes through the 11.4
+  recfile field writer )
+@hl/on $1 ( highlight mode: 0 off, 1 on )
+@hl/a-lo $2 @hl/a-hi $1 ( the selection's start off32 )
+@hl/b-lo $2 @hl/b-hi $1 ( the selection's end off32 )
+@hl/word $1 ( the selection is word-aligned )
+@hl/normn $1 ( the captured anchor's normalized length )
+|ee00 @hl-norm $50 ( the captured anchor's normalized form )
+@ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
+@ann-w/n $1 ( the composed record's byte count )
+@ann-w/id $8 ( the composing record's fnv id bytes )
+@ann-w/rect $2 ( the record being composed in the table, or 0 )
+@ann-w/slot $1 ( the table slot under composition, ff when appending )
+@ann-w/kind $1 ( the composer's selected kind index )
+@ann-w/kcur $1 ( the kind selector's cursor )
+@ann-w/last $1 ( the last recfile byte written )
+@ann-w/lo $2 @ann-w/hi $2 ( the composer's scratch offsets )
+|ee80 @ann-w-stage $780 ( the sidecar rewrite staging, 1920 bytes )
+
 ( -- static regions -- )
 @theme/polar $1 @theme/user-pol $1 @theme/user $6
 |3900 @ring $800

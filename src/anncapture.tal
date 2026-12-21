@@ -1,0 +1,512 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( anncapture.tal — the 5.7 highlight capture: highlight mode walks the
+  live selection by word, the capture normalizes the selection's bytes
+  and the surrounding prefix, and the composer stages the 11.4 record
+  — the deterministic id (11.3), the kind selector and the sidecar
+  rewrite. The selection rides the hl/* cell extents that lay-cell
+  parks. Scratch: hl/* and ann-w/*; the norm buffers serve. )
+
+@m-hl-on "Highlight 20 "mode 00
+@m-hl-saved "Saved 00
+@m-hl-empty "Nothing 20 "selected 00
+
+@s-work-uri "work:bergie/test-docs 00 ( 19 bytes: the v1 literal )
+@s-f-id "id: 20 "h- 00
+@s-f-created "created: 20
+@s-f-offset "offset: 20
+@s-comma ", 00
+@s-dash "- 00
+@s-colon ": 00
+@s-T "T 00
+@s-Z "Z 00
+@s-f-prefix "prefix: 20
+@s-f-anchor "anchor: 20
+@s-f-suffix "suffix: 20
+@s-f-hash "doc_hash: 20
+@s-f-body "body: 20
+@s-header "%rec: 20 "Annotation 0a 0a "work: 20 "work:bergie/ 0a 0a 00
+@s-header-len #26 00 ( the header byte count )
+@s-h "h- 00
+@ann-w/hex $10 ( the decimal/hex staging )
+
+( -- : enter highlight mode — the selection collapses to the first
+  word of the page: a = b = the page's first word's extent )
+@hl-enter ( -- )
+	#01 ;hl/on STA
+	( the selection starts collapsed at the page start )
+	;page/cur-lo LDA2 ;hl/a-lo STA2
+	;page/cur-hi LDA ;hl/a-hi STA
+	;page/cur-lo LDA2 ;hl/b-lo STA2
+	;page/cur-hi LDA ;hl/b-hi STA
+	;m-hl-on str-len toast-show
+	JMP2r
+
+( -- : leave highlight mode without saving )
+@hl-esc ( -- )
+	#00 ;hl/on STA
+	#ff ;link/focus STA
+	paint-view
+	JMP2r
+
+( dir^ -- : walk the selection by one word — dir 1 forward, ff
+  backward. The walk reads the window through doc-peek: a word is a
+  run of letters or digits, the separators skip between words )
+@hl-walk ( dir^ -- )
+	#01 NEQ ?&back
+	( forward: skip separators, then take the word run — each
+	  compare DUPs the byte so the next still has it )
+	&fwd-skip
+		hl-end-byte
+		DUP #00 EQU ?&fwd-done
+		DUP #20 EQU ?&fwd-sep
+		DUP #0a EQU ?&fwd-sep
+		DUP #23 EQU ?&fwd-sep
+		DUP #3e EQU ?&fwd-sep
+		( the last compare's byte drops: the word run consumes it )
+		POP
+		hl-end-word
+		!&fwd-done
+		&fwd-sep POP
+		hl-end-adv
+		!&fwd-skip
+	&fwd-done
+		JMP2r
+	&back
+	( backward: step over the separator run, then the word run )
+	&bwd-sep
+		hl-start-byte
+		DUP #00 EQU ?&bwd-done
+		DUP #20 EQU ?&bwd-sep2
+		DUP #0a EQU ?&bwd-sep2
+		DUP #23 EQU ?&bwd-sep2
+		DUP #3e EQU ?&bwd-sep2
+		( the last compare's byte drops: the word run consumes it )
+		POP
+		hl-start-word
+		!&bwd-done
+		&bwd-sep2 POP
+		hl-start-dec
+		!&bwd-sep
+	&bwd-done
+		POP
+	&done
+	JMP2r
+
+( -- b^ : the byte at the selection's end, 0 past the document )
+@hl-end-byte ( -- b^ )
+	;hl/b-lo LDA2 #00 ;hl/b-hi LDA
+	doc-peek
+	JMP2r
+
+( -- b^ : the byte just before the selection's start, 0 at the start )
+@hl-start-byte ( -- b^ )
+	( a == 0 ? the document head )
+	;hl/a-lo LDA2 #0000 EQU2
+	;hl/a-hi LDA #00 EQU AND ?&head
+	( the byte at a-1: dec the pair, peek, re-encode )
+	hl-start-dec
+	;hl/a-lo LDA2 #00 ;hl/a-hi LDA
+	doc-peek
+	;tmp/g STA
+	hl-start-inc
+	;tmp/g LDA
+	JMP2r
+	&head
+		#00
+	JMP2r
+
+( -- : the selection end advances one byte — the 32-bit add
+  computes the carry )
+@hl-end-adv ( -- )
+	;hl/b-lo LDA2 #00 ;hl/b-hi LDA #0001 o32-add
+	;hl/b-hi STA2 ;hl/b-lo STA2
+	JMP2r
+
+( -- : the selection start advances one byte — the hi byte pushes
+  as the short the 32-bit add pops )
+@hl-start-inc ( -- )
+	;hl/a-lo LDA2 #00 ;hl/a-hi LDA #0001 o32-add
+	;hl/a-hi STA2 ;hl/a-lo STA2
+	JMP2r
+
+( -- : the selection start steps back one byte — at 0 it stays )
+@hl-start-dec ( -- )
+	( a == 0 ? nothing to step back to )
+	;hl/a-lo LDA2 #0000 EQU2
+	;hl/a-hi LDA #00 EQU AND ?&s-done
+	;hl/a-lo LDA2 ;hl/a-hi LDA #00 SWP #0001 o32-sub
+	;hl/a-hi STA2 ;hl/a-lo STA2
+	&s-done
+	JMP2r
+
+( -- b^ : the byte at the selection's start )
+@hl-start-cur ( -- b^ )
+	;hl/a-lo LDA2 #00 ;hl/a-hi LDA
+	doc-peek
+	JMP2r
+
+( -- b^ : the byte at the selection's end, 0 past the document —
+  the walk-lookahead used by the forward separator skip )
+@hl-end-next ( -- b^ )
+	( the end + 1 byte, the same dec/peek/re-encode dance )
+	hl-end-adv
+	hl-end-byte
+	;tmp/g STA
+	( the end steps back )
+	;hl/b-lo LDA2 #0000 EQU2 #00 EQU ?&e-borrow
+	;hl/b-lo LDA2 #0001 SUB2 ;hl/b-lo STA2
+	!&e-done
+	&e-borrow
+		;hl/b-hi LDA #01 SUB ;hl/b-hi STA
+		#ffff ;hl/b-lo STA2
+	&e-done
+	;tmp/g LDA
+	JMP2r
+
+( -- : capture the selection into the composer — the anchor
+  normalizes into hl-norm, the prefix normalizes into norm-p, and the
+  deterministic id hashes (11.3): id = h- + fnv1a64(work-uri + 00 +
+  normalize(anchor)). The work URI parks as the literal
+  work:<author-slug>/<title-slug> until the ledger slice reads the
+  provenance Work-URI key. )
+@hl-capture ( -- )
+	( the anchor: the selection's bytes normalize into hl-norm — the
+	  window address is docwin + (a - ws); ws is 0 in the first window
+	  and the selection never leaves it, so the offset adds directly )
+	;hl-norm #50 norm-dst
+	;docwin ;hl/a-lo LDA2 ADD2
+	( the len: b - a )
+	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
+	norm-from
+	;norm/n LDA ;hl/normn STA
+	( the prefix: 24 raw bytes before the selection, floored at the
+	  doc head — the window [a-24, a) normalizes, its length
+	  min(24, a) decides the route before the pushes )
+	;norm-p #20 norm-dst
+	( a >= 24 ? the full window : the floor )
+	;hl/a-hi LDA #00 NEQ ?&pre-full
+	;hl/a-lo LDA #0024 LTH ?&pre-tiny
+		( the full window: start a-24, len 24 )
+		;docwin ;hl/a-lo LDA2 #0024 SUB2 ADD2
+		#0024
+		!&pre-run
+	&pre-full
+		( the floor: start 0, len a )
+		;docwin
+		;hl/a-lo LDA2
+		!&pre-run
+	&pre-tiny
+		( the floor: start 0, len a )
+		;docwin
+		;hl/a-lo LDA2
+	&pre-run
+		norm-from
+	JMP2r
+
+( -- : compose the 11.4 record into the staging block — one field per
+  line, the blank line, then the id. The composer writes:
+    id: h-<16hex>
+    created: <ISO-8601>
+    offset: <start>,<len>
+    prefix: <normalized prefix>
+    anchor: <normalized anchor>
+    suffix: <normalized suffix>
+    kind: <token>
+    doc_hash: <16hex>
+    body: <the composed body>
+  followed by the blank line. The sidecar rewrite appends the record
+  to the existing sidecar text (or starts one). )
+@ann-w-compose ( -- ok^ )
+	( the id: fnv1a64 over the work URI + NUL + the normalized anchor )
+	fnv-reset
+	;s-work-uri #0013 fnv-buf
+	#00 fnv-byte
+	;hl-norm ;hl/normn LDA #00 SWP fnv-buf
+	( the id bytes copy into the id cell: the shorts push
+	  value-first, then the address — the STA2 order )
+	;fnv #0006 ADD2 LDA2
+	;ann-w/id #0006 ADD2
+	STA2
+	;fnv #0004 ADD2 LDA2
+	;ann-w/id #0004 ADD2
+	STA2
+	;fnv #0002 ADD2 LDA2
+	;ann-w/id #0002 ADD2
+	STA2
+	;fnv LDA2
+	;ann-w/id
+	STA2
+	#01
+	JMP2r
+
+( -- : stage the record fields into the rewrite staging — the
+  recfile text lands as one field per line with the blank-line
+  separator, ready for the append. The composer runs after hl-capture,
+  with the kind index parked in ann-w/kind )
+@ann-w-fields ( -- )
+	( the staging pointer resets )
+	;ann-w-stage ;ann-w/buf STA2
+	#00 ;ann-w/n STA
+	( the fields write through the ann-w-field helper: the key and
+	  the value both NUL-terminated staging strings )
+	( id: h- + the 16 hex of the 8 id bytes )
+	;s-f-id ann-w-puts
+	;s-h ann-w-puts
+	;ann-w/id ;ann-w/hex hex-store
+	POP2
+	;ann-w/hex ann-w-puts
+	ann-w-nl
+	( created: the ISO-8601 stamp builds from the DateTime fields —
+  the year rides as a short, the rest as bytes, each zero-padded )
+	;s-f-created ann-w-puts
+	#0000 .DateTime/year DEI2 dec-store POP
+	;s-dash ann-w-puts
+	#0000 .DateTime/month DEI ts-pad2
+	;s-dash ann-w-puts
+	#0000 .DateTime/day DEI ts-pad2
+	;s-T ann-w-puts
+	#0000 .DateTime/hour DEI ts-pad2
+	;s-colon ann-w-puts
+	#0000 .DateTime/minute DEI ts-pad2
+	;s-colon ann-w-puts
+	#0000 .DateTime/second DEI ts-pad2
+	;s-Z ann-w-puts
+	ann-w-nl
+	( offset: start,length — the selection's off32 pair as decimal )
+	;s-f-offset ann-w-puts
+	( the start: dec-store into the fmt scratch, then copy )
+	;hl/a-lo LDA2 ;fmt-a dec-store POP
+	;fmt-a ann-w-puts
+	;s-comma ann-w-puts
+	( the length: b - a )
+	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
+	;fmt-a dec-store POP
+	;fmt-a ann-w-puts
+	ann-w-nl
+	( prefix: the normalized prefix from norm-p )
+	;s-f-prefix ann-w-puts
+	;norm-p ann-w-puts-n
+	ann-w-nl
+	( anchor: the normalized selection from hl-norm )
+	;s-f-anchor ann-w-puts
+	;hl-norm ann-w-puts-n
+	ann-w-nl
+	( suffix: the normalized suffix — the selection's tail after the
+	  anchor, normalized: 24 bytes past the end, floored at the doc )
+	;s-f-suffix ann-w-puts
+	( the suffix normalizes into norm-buf: the tail after the end —
+	  the window address is docwin + b, floored at the document size )
+	;norm-buf #90 norm-dst
+	( 24 bytes after the end, floored at the document size )
+	;doc/size-lo LDA2 ;hl/b-lo LDA2 SUB2 #0024 LTH2 ?&suf-clamp
+		;docwin ;hl/b-lo LDA2 ADD2
+		#0024
+		!&suf-norm
+	&suf-clamp
+		( the tail reaches the end )
+		;docwin ;hl/b-lo LDA2 ADD2
+		;doc/size-lo LDA2 ;hl/b-lo LDA2 SUB2
+	&suf-norm
+		norm-from
+	;norm-buf ann-w-puts-n
+	ann-w-nl
+	( kind: the token from the table, walked to the ann-w/kind index )
+	;ann-w/kind LDA ;ann-w/buf LDA2 ann-w-kind
+	ann-w-nl
+	( doc_hash: the open file's hash, 16 hex )
+	;s-f-hash ann-w-puts
+	;doc/hash ;ann-w/hex hex-store
+	POP2
+	;ann-w/hex ann-w-puts
+	ann-w-nl
+	( body: empty for a pure highlight record — the composer's body
+	  editing lands with its slice, the field writes empty )
+	;s-f-body ann-w-puts
+	ann-w-nl
+	( the blank line, then the staged length parks: buf - stage —
+	  the SUB2 result rides as a byte under the address )
+	ann-w-nl
+	;ann-w/buf LDA2 ;ann-w-stage SUB2
+	NIP
+	;ann-w/n STA
+	JMP2r
+
+( s* -- : stage one NUL-terminated string, advancing the pointer )
+@ann-w-puts ( s* -- )
+	&loop
+		( the pointer lives on the working stack the whole loop: the
+		  DUP2 pairs it with the byte for the LDA, the byte parks on
+		  the return stack while the dest re-pushes, the store pops
+		  the byte back under its address, and the INC2 advances the
+		  pointer that never left )
+		DUP2 LDA
+		DUP #00 EQU ?&done
+		STH
+		POP
+		;ann-w/buf LDA2
+		STHr
+		STA
+		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
+		INC2
+		!&loop
+	&done
+		POP2
+	JMP2r
+
+( s* -- : the same stage — the value strings drop their NUL
+	  exactly like the keys do, so the one routine serves both )
+@ann-w-puts-n ( s* -- )
+	ann-w-puts
+	JMP2r
+
+( -- : one newline byte into the staging block )
+@ann-w-nl ( -- )
+	#0a STH
+	;ann-w/buf LDA2
+	STHr
+	STA
+	;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
+	JMP2r
+
+( idx^ buf* -- : stage the idx-th kind token — the cursor walks
+  the table, skipping idx NULs, then stages the token bytes; the
+  parks ride tmp/c (the remaining count) and tmp/d (the byte park) )
+@ann-w-kind ( idx^ buf* -- )
+	;tmp/c STA
+	;t-kind ;ann/g STA2
+	&skip
+		;tmp/c LDA #00 EQU ?&stage
+		( the cursor walks past this token: to its NUL, then one )
+		&step
+			;ann/g LDA2 LDA
+			DUP #00 EQU ?&step-done
+			POP
+			;ann/g LDA2 INC2 ;ann/g STA2
+			!&step
+		&step-done
+			POP
+			;ann/g LDA2 INC2 ;ann/g STA2
+			;tmp/c LDA #01 SUB ;tmp/c STA
+			!&skip
+	&stage
+		( the token stages byte by byte to its NUL — the byte parks
+		  on the return stack while the dest re-pushes )
+		&cp
+			;ann/g LDA2 LDA
+			DUP #00 EQU ?&cp-done
+			STH
+			;tmp/h LDA2
+			STHr
+			STA
+			;tmp/h LDA2 INC2 ;tmp/h STA2
+			;ann/g LDA2 INC2 ;ann/g STA2
+			!&cp
+		&cp-done
+			POP POP2
+	JMP2r
+
+( -- : append the staged record to the sidecar and reload — the
+  rewrite reads the existing sidecar into the staging block (or starts
+  a fresh one with the header), appends the composed record, writes
+  the whole text back, and re-runs the parse + resolve so the new
+  span paints without a reopen )
+@ann-w-save ( -- ok^ )
+	( the sidecar path builds into spool-buf: the mirrored user path )
+	;s-ann-dir ;spool-buf #0010 mem-cpy
+	;path-buf ;spool-buf #0010 ADD2 ;path/len LDA2 mem-cpy
+	;s-rec-ext ;spool-buf #0010 ADD2 ;path/len LDA2 ADD2 #0004 mem-cpy
+	( the stage: the existing sidecar text, or a fresh header )
+	;ann-stage #0600 .File1/length DEO2
+	;spool-buf .File1/name DEO2
+	;ann-stage .File1/read DEO2
+	.File1/success DEI2
+	( zero bytes ? the fresh header stages )
+	DUP2 #0000 EQU2 ?&fresh
+	( the stage is NUL-terminated for the append scan )
+	;ann-stage ADD2 #00 SWP STA
+	( the append cursor walks to the NUL — it parks in ann-w/lo:
+	  the mem-cpy clobbers tmp/g, so the save keeps its own cell )
+	;ann-stage ADD2 ;ann-w/lo STA2
+	!&append
+	&fresh
+		POP2
+		( the fresh header: the descriptor, work, author, blank line
+		  — the length rides as the short mem-cpy pops )
+		;s-header ;ann-stage #00 ;s-header-len LDA mem-cpy
+		#00 ;s-header-len LDA
+		;ann-stage ADD2
+		;ann-w/lo STA2
+	&append
+	( the composed record appends at the cursor )
+	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA #00 SWP mem-cpy
+	( the write: the total = the cursor minus the stage — the record
+	  is already inside )
+	;ann-w/lo LDA2 ;ann-stage SUB2
+	;ann-w/n STA2
+	;ann-w/n LDA2 .File1/length DEO2
+	;ann-stage .File1/write DEO2
+	.File1/success DEI2
+	#0000 GTH2
+	( the parse and resolve re-run on the fresh staging — the byte
+	  count parks in ann/d, then the table rebuilds from ann-stage )
+	#00 ;ann/n STA
+	#00 ;ann/hd STA
+	;ann-stage ;ann/b STA2
+	;ann-w/n LDA2 ;ann/d STA2
+	#00 ;ann/e STA
+	;annots ;ann/c STA2
+	#00 annot-parse
+	#00 ;ann/ri STA
+	annot-resolve
+	paint-view
+	JMP2r
+
+( -- : the selection end extends through the word it touches — the
+  word runs to the next separator or the document end. Each compare
+  DUPs the byte so the next one still has it; the last compare pops )
+@hl-end-word ( -- )
+	&loop
+		hl-end-byte
+		DUP #00 EQU ?&done
+		DUP #20 EQU ?&done
+		DUP #0a EQU ?&done
+		POP
+		hl-end-adv
+		!&loop
+	&done
+		POP
+	JMP2r
+
+( -- : the selection's start retracts through the word it touches —
+  the walk steps back while the previous byte is a letter or a digit )
+@hl-start-word ( -- )
+	&loop
+		hl-start-byte
+		DUP #00 EQU ?&done
+		DUP #20 EQU ?&done
+		DUP #0a EQU ?&done
+		POP
+		hl-start-dec
+		!&loop
+	&done
+		POP
+	JMP2r
+
+( b^ dst* -- : two zero-padded decimal digits — the tens and the
+  ones each add 0x30, the stores push the value under the address )
+@ts-pad2 ( b^ dst* -- )
+	( the tens: b/10 — the byte parks on the return stack while the
+	  dest re-pushes, then the value rides in under its address )
+	;tmp/p STA2
+	DUP #0a DIV #30 ADD
+	STH
+	;tmp/p LDA2
+	STHr
+	STA
+	( the ones: b - t*10 — the SUB consumes the original byte )
+	DUP #0a DIV #0a MUL SUB #30 ADD
+	STH
+	;tmp/p LDA2 INC2
+	STHr
+	STA
+	JMP2r

@@ -26,6 +26,7 @@
 	DUP #0d EQU ?&enter     ( enter: follow the focused link )
 	DUP #71 EQU ?&quit      ( q )
 	DUP #08 EQU ?&back      ( Backspace: pop the document stack )
+	DUP #68 EQU ?&hl-toggle ( h: highlight mode )
 	DUP #1b EQU ?&esc
 	DUP #2f EQU ?&search    ( / )
 	DUP #6c EQU ?&links     ( l )
@@ -63,21 +64,54 @@
 			( the popped document reopens and seeks to the parked
 			  offset — the §5.1 cross-document return )
 			doc-load
-			;ds/o-lo LDA2 #00 ;ds/o-hi LDA SWP
+			;ds/o-lo LDA2 #00 ;ds/o-hi LDA
 			pages-seek
 			JMP2r
 	&esc
 		POP
-		( clear the focus and the toast )
-		#ff ;link/focus STA
-		#00 ;toast/n STA
-		paint-view
-		JMP2r
+		( highlight mode first: Esc clears the selection; outside it
+		  the focus and the toast clear )
+		;hl/on LDA #00 EQU ?&esc-plain
+			#00 ;hl/on STA
+			paint-view
+			JMP2r
+		&esc-plain
+			#ff ;link/focus STA
+			#00 ;toast/n STA
+			paint-view
+			JMP2r
+	&hl-toggle
+		POP
+		;hl/on LDA #00 NEQ ?&hl-off
+			hl-enter
+			paint-view
+			JMP2r
+		&hl-off
+			hl-esc
+			JMP2r
 	&enter
 		POP
-		;link/focus LDA #ff NEQ ?&ent-act
-		JMP2r
+		( highlight mode: Enter saves the selection as a highlight
+		  record — 5.7's Save; outside it the focus activates )
+		;hl/on LDA #00 EQU ?&ent-act
+			hl-capture
+			ann-w-compose ?&ent-ok
+				;m-noplumb str-len toast-show
+				JMP2r
+			&ent-ok
+				#00 ;ann-w/kind STA
+				ann-w-fields
+				ann-w-save ?&ent-saved
+					;m-noplumb str-len toast-show
+					JMP2r
+				&ent-saved
+					#00 ;hl/on STA
+					;m-hl-saved str-len toast-show
+					JMP2r
 		&ent-act
+			;link/focus LDA #ff NEQ ?&ent-act2
+			JMP2r
+		&ent-act2
 			;link/focus LDA link-activate
 			JMP2r
 	&search
@@ -109,8 +143,28 @@
 		;m-plumb str-len toast-show
 		JMP2r
 
-( b^ -- : controller buttons — the arrows page, the rest fall through )
+( b^ -- : controller buttons — the arrows page, or walk the
+  highlight selection when highlight mode is on; the rest fall through )
 @acts-button ( b^ -- )
+	( highlight mode: the arrows walk the selection by word )
+	;hl/on LDA #00 EQU ?&page
+	DUP #10 AND ?&hl-left
+	DUP #20 AND ?&hl-right
+	DUP #40 AND ?&hl-left
+	DUP #80 AND ?&hl-right
+	POP
+	JMP2r
+	&hl-left
+		POP
+		#ff hl-walk
+		paint-view
+		JMP2r
+	&hl-right
+		POP
+		#01 hl-walk
+		paint-view
+		JMP2r
+	&page
 	DUP #10 AND ?&up
 	DUP #20 AND ?&down
 	DUP #40 AND ?&up

@@ -236,10 +236,10 @@
   Clobbers tmp/a..d. )
 @hex-store ( n* dst* -- len^ )
 	;tmp/a STA2
+	;tmp/d STA2 ( n parked )
 	#00 ;tmp/b STA ( i )
 	&loop
 		( shift = (3 - i) * 4, then x >> shift )
-		;tmp/d STA2 ( n parked )
 		#03 ;tmp/b LDA SUB #00 SWP #04 MUL
 		;tmp/c STA2
 		;tmp/d LDA2 ;tmp/c LDA SFT2 #0f AND

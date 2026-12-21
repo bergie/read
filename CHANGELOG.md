@@ -25,6 +25,20 @@ release yet, so everything lives under Unreleased.
   the host-written `open` file. The loader consumes and deletes that
   file at reset. Its `path:`, `cursor:`, `page:` and `return:` keys
   feed the loader, the seek and jump, and the exit slug.
+- The annotation capture side (reader.md 5.7), in progress. The `h`
+  key enters highlight mode: the selection starts at the page's first
+  cell and the arrow buttons walk it by word (the separators skip
+  between runs). The live selection paints inverted through the same
+  span machinery the records use. `Enter` captures the selection (the
+  11.3 anchor normalization, the deterministic fnv id, the kind
+  selector at `highlight`), stages the 11.4 record text, appends it to
+  the mirrored sidecar through one File write, and re-runs the parse
+  and resolve so the new span paints immediately. `Esc` clears the
+  selection without saving. The write lands: the sidecar file is
+  created with the recfile header and the record appends. The record's
+  field values and the save's double-fire still need a debugging pass;
+  the composer's body editing and the selection menu (11.8) land with
+  their slice.
 - The annotation read side (reader.md 11). The loader hashes the file
   head for `doc_hash` (the 11.3 staleness identity, cycle budgeted at
   64 bytes as v1). It reads the two mirrored sidecars
