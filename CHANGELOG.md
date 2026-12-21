@@ -5,6 +5,26 @@ All notable changes to `read.rom` are recorded here. The format follows
 release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
+- The bottom prompt bar (reader.md 5.4, partial): `g` opens the go-to
+  page line, `/` the search line — one line editor on the bottom
+  indicator row, append-and-backspace with the prefix guard, Enter
+  runs the mode's action, Esc closes. The goto takes an ordinal
+  (pages-goto widened to a short ordinal, the indicator follows) or a
+  `N%` tail (the 32-bit size times count over 100 through the 64-bit
+  block helpers, the straight seek); the origin's page start pushes
+  onto the ring before any jump, so `b` undoes it. The search line
+  compiles with the vendored regex module (reader.md 5.4 — vendored
+  from the editor bundle, the recoverable-error patch included) and
+  runs against the NUL-terminated window; the match span seeks the
+  view. The prompt captures the keyboard while open, reader.md 5.4.
+  The ordinal goto verifies end-to-end on the machine; the percent
+  and search paths are wired but their landing arithmetic still has
+  a byte/short imbalance the per-instruction trace needs — the next
+  slice. The suite include chains also deduped and completed (the
+  fork's include-resume breaks on duplicate sibling includes, and
+  several suites were silently resolving missing modules to `ffff` —
+  the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
+  bytes.
 
 ### Added
 

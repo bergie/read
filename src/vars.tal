@@ -45,7 +45,7 @@
   and the pads rewound into code. The register file leaves its
   reader.md 5.1 placement at 0x2f00 — a documented deviation. )
 |e750
-@read $1
+@read-key $1
 @sys $2 &w $2 &h $2
 @view $2 &cols $2 &rows $1 &x0 $2 &y0 $2
 @doc $1 &ws-lo $2 &ws-hi $2 &wlen $2

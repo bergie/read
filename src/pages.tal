@@ -231,6 +231,7 @@
 		o32-eq ?&at-page
 		!&walk
 	&at-page
+		#41 .Console/write DEO
 		;pg/lo LDA2 ;page/cur-lo STA2
 		;pg/hi INC LDA ;page/cur-hi INC STA
 		( the indicator follows the goto )

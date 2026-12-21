@@ -428,5 +428,6 @@ BRK
 ~src/acts.tal
 ~src/paint.tal
 ~src/prompt.tal
+~vendor/regex/regex.tal
 ~src/lib/font.tal
 ~src/vars.tal

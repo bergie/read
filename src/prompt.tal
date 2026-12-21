@@ -20,7 +20,7 @@
 ( -- : open the goto line with its prefix )
 @prompt-open-goto ( -- )
 	#02 ;pr/mode STA
-	;m-goto str-len DUP ;pr/base STA ;prompt/n STA
+	;m-goto str-len NIP2 DUP ;pr/base STA ;prompt/n STA
 	;m-goto ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
 	#01 ;page/dirty STA
 	JMP2r
@@ -28,7 +28,8 @@
 ( -- : open the search line with its prefix )
 @prompt-open-search ( -- )
 	#01 ;pr/mode STA
-	;m-search str-len DUP ;pr/base STA ;prompt/n STA
+	( the str-len's preserved pointer drains — only the count stays )
+	;m-search str-len NIP2 DUP ;pr/base STA ;prompt/n STA
 	;m-search ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
 	#01 ;page/dirty STA
 	JMP2r
@@ -67,7 +68,8 @@
 		JMP2r
 	&run
 		POP
-		;pr/mode LDA #02 EQU ?&do-goto
+		( the mode rides the DUP through both tests )
+		;pr/mode LDA DUP #02 EQU ?&do-goto
 		#01 EQU ?&do-search
 		JMP2r
 		&do-goto
@@ -92,27 +94,23 @@
   head) fails the decimal parse and falls through to the invalid
   toast, the origin un-pushed. )
 @prompt-goto-run ( -- )
-	#41 .Console/write DEO
 	( the tail: a percent ? the last byte sits at prompt/n - 1 )
 	;prompt/n LDA #01 SUB #00 SWP ;prompt-buf ADD2 LDA #25 EQU ?&pct
 	( the ordinal: the decimal after the prefix, the length the rest )
 	;prompt-buf ;pr/base LDA #00 SWP ADD2
 	;prompt/n LDA ;pr/base LDA SUB #00 SWP
 	dec-parse
-	#42 .Console/write DEO
 	DUP2 #0000 EQU2 ?&invalid
 	prompt-close
 	( the origin rides the ring before the jump )
 	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
 	pages-goto
-	#43 .Console/write DEO
 	JMP2r
 	&pct
 		( the count: the decimal up to the tail — the length passes
 		  as the byte dec-parse pops, NIP drops the short's high byte )
 		;prompt-buf ;pr/base LDA #00 SWP ADD2
 		;prompt/n LDA #00 SWP ;pr/base LDA #00 SWP SUB2 #0001 SUB2
-		NIP
 		dec-parse
 		DUP2 #0000 EQU2 ?&invalid
 		prompt-close
@@ -207,11 +205,51 @@
 	;pg/c LDA2
 	JMP2r
 
-( -- : run the search line — lands with the vendored regex module's
-  slice; the stub toasts until then. )
+( -- : run the search line: compile the pattern with the vendored
+  regex module, then walk the document stream forward from the current
+  page start in 0x200-byte chunks — the ≤511-byte staging, a pattern
+  straddling a boundary is found on the next walk, the documented
+  limitation. The first hit seeks the view to the match's page and
+  parks the span in the overlay table, inverted. A compile failure
+  toasts the engine's message and keeps the line open. The zero-page
+  pattern persists for n/N, reader.md 5.4. )
 @prompt-search-run ( -- )
-	;m-search-later str-len toast-show
+	( the pattern: the line after the prefix, NUL-terminated — and
+	  persisted for the bare-Enter reuse )
+	#00 ;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
+	( the persist: the line after the prefix → pat-buf, the rest len )
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	;pat-buf SWP
+	;prompt/n LDA ;pr/base LDA SUB #00 SWP
+	mem-cpy
+	( the compile: the engine answers the regex or sets rx-error )
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	compile
+	;rx-error LDA ?&invalid
+	( the compiled regex parks in pg/e for the search )
+	;pg/e STA2
+	( the window: NUL-terminate at the valid length — the byte sits
+	  inside the window's own 32 KB, refilled by the next doc-ensure )
+	#00
+	;docwin ;doc/wlen LDA2 ADD2
+	STA
+	( the search: the window as the string, the compiled regex )
+	;docwin ;pg/e LDA2 rx-search ?&hit
+	( no hit ? the toast, the view stays )
+	;m-nohit str-len toast-show
 	JMP2r
+	&hit
+	( the match: the window-relative span → the absolute offset →
+	  the seek lands on the match's page, the origin already pushed )
+	;search-start LDA2 ;docwin SUB2
+	;doc/ws-lo LDA2 ADD2
+	pages-seek
+	JMP2r
+	&invalid
+		;rx-error-msg LDA2 str-len toast-show
+	JMP2r
+
+@m-nohit "No 20 "matches 00
 
 ( -- : paint the open prompt over the bottom indicator row: the line
   in video inversion. A closed prompt paints nothing. )
