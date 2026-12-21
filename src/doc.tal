@@ -120,11 +120,11 @@
 	  at or above the window start — a wrapped SUB2 would lie about an
 	  offset below ws, so the lo compare is guarded by a real one )
 	;doc/b INC LDA ;doc/ws-hi INC LDA SUB
-	DUP #01 GTH ?&reload
+	( delta 0: the in-window fast path; delta 1 or more reloads, but a
+	  delta of 1 is in-window when off-lo sits below ws-lo — the 0x10000
+	  span then carries the wrapped difference into range )
 	DUP #00 EQU ?&same
-	( delta 1: in the window only when off-lo is below ws-lo — the
-	  0x10000 span then carries the wrapped difference into range )
-	POP
+	#01 GTH ?&reload
 	;doc/a LDA2 ;doc/ws-lo LDA2 LTH2 ?&d1
 	!&reload
 	&d1
@@ -149,7 +149,8 @@
 	;doc/b INC LDA #00 SWP ;doc/d STA2
 	( next = ws + 0x8000, carry when ws-lo has its top bit )
 	;doc/ws-lo LDA2 #8000 ADD2 ;doc/e STA2
-	;doc/ws-lo LDA2 #8000 AND2 #0000 NEQ2 #00 SWP
+	( the carry: the 0x8000 bit of ws-lo plus the hi byte )
+	;doc/ws-lo LDA2 #8000 AND2 #0000 NEQ2
 	;doc/ws-hi INC LDA ADD
 	;doc/e INC2 STA
 	;doc/c LDA2 ;doc/e LDA2 EQU2 #00 EQU ?&reopen

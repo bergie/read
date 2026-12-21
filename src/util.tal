@@ -232,9 +232,9 @@
 		;tmp/c LDA
 	JMP2r
 
-( n* dst* -- len^ : four lowercase hex digits, NUL-terminated.
+( n* dst* -- len* : four lowercase hex digits, NUL-terminated.
   Clobbers tmp/a..d. )
-@hex-store ( n* dst* -- len^ )
+@hex-store ( n* dst* -- len* )
 	;tmp/a STA2
 	;tmp/d STA2 ( n parked )
 	#00 ;tmp/b STA ( i )

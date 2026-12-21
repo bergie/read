@@ -350,5 +350,7 @@
 			;inl/i LDA INC ;inl/i STA
 			!&scan
 	&img
+		( the style byte loaded for the mask check drains here )
+		POP
 		#01
 	JMP2r

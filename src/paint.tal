@@ -37,19 +37,22 @@
 		#00 ;pc/k STA
 		&tc
 			;path-buf ;pc/i LDA #00 SWP ADD2 LDA
-			DUP #00 EQU ?&tc-done
+			DUP #00 EQU ?&tc-zero
 			;pc/k LDA #1d LTH ?&tc-put
 			POP
 			!&tc-done
+			&tc-zero
+				POP
+			&tc-done
+			( both exits drained their checked byte )
+			;pc/k LDA ;title/len STA
+			JMP2r
 			&tc-put
 				;title-buf ;pc/k LDA #00 SWP ADD2
 				STA
 				;pc/k LDA INC ;pc/k STA
 				;pc/i LDA INC ;pc/i STA
 				!&tc
-		&tc-done
-			POP
-			;pc/k LDA ;title/len STA
 	JMP2r
 
 ( x* y* st^ str* -- : paint a NUL-terminated string of cells )
@@ -124,7 +127,8 @@
 		( the annotation underline wins over the link's: the author
 		  layer picks solid or dotted — 11.7 )
 		;pc/st LDA #20 AND ?&ann-under
-		( the link underline rides on both kinds of cells )
+		( the link underline rides on both kinds of cells — the st copy
+		  loaded for the mask checks rides below and drains at the POP )
 		;pc/st LDA #08 AND ?&under
 		POP
 		JMP2r
@@ -141,6 +145,8 @@
 				  survive the tile's blank rows )
 				;pc/f LDA #05 MUL #40 ORA
 				.Screen/sprite DEO
+				( the st copy loaded for the mask checks drains here )
+				POP
 				JMP2r
 			&under
 				POP

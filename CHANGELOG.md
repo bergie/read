@@ -62,6 +62,24 @@ release yet, so everything lives under Unreleased.
 
 ### Fixed
 
+- A whole-program stack-effect audit (the pi-uxn static linter, run
+  over the assembled ROM) surfaced six working-stack leaks, all fixed.
+  `paint-cell` leaked the style byte it loads for the mask checks on
+  the annotation-underline path; `paint-title`'s tc loop merged its
+  two exits with different depths (the byte-limit exit drained its
+  byte, the NUL exit did not); `word-kind` leaked the style byte on
+  the image-word path; `view-setup`'s width clamp leaked the incoming
+  width on both clamped branches and its height clamp leaked the
+  incoming height on the clamped branch; `open-parse` leaked the
+  checked byte on the colon path, at `v-end` and at `done`, and the
+  key loop's trailing `POP` popped a byte the second `EQU` had
+  already consumed (one byte per key character — a 30-character path
+  leaked 30 bytes per open); `doc-ensure` leaked the delta byte into
+  `reload` and its window-advance carry stored a stale high byte
+  instead of the computed carry (the 0x8000 bit of `ws-lo` never
+  reached `ws-hi`). `hex-store`'s stack comment now says `len*` —
+  the routine returns a short and every caller popped two. 5/5
+  suites green; ROM 58,956 bytes.
 - NUL terminators written after a computed address pushed the address
   before the value. The `#00 SWP STA` form inserts the value between
   the address bytes, so the store's address is `lo<<8` and its value

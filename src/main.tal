@@ -74,9 +74,12 @@ BRK
 	DUP2 #0042 GTH2 ?&c-max
 	!&c-store
 	&c-min
+		( the clamped branches drop the incoming width first )
+		POP2
 		#0014
 		!&c-store
 	&c-max
+		POP2
 		#0042
 	&c-store
 	;view/cols STA2
@@ -90,6 +93,8 @@ BRK
 	DUP2 #0001 LTH2 ?&r-min
 	!&r-store
 	&r-min
+		( the clamped branch drops the incoming height first )
+		POP2
 		#0001
 	&r-store
 	( the row count is a short; keep the low byte only )
@@ -248,11 +253,13 @@ BRK
 		&key
 			;tmp/e LDA2 LDA
 			DUP #3a EQU ?&colon
+			( the second EQU consumes the byte — nothing rides the loop )
 			#00 EQU ?&done
-			POP
 			;tmp/e LDA2 INC2 ;tmp/e STA2
 			!&key
 		&colon
+		( the checked byte drains — only the pointer matters now )
+		POP
 		( copy the key NUL-terminated into open-key, capped at 15 )
 		;tmp/e LDA2 ;tmp/f LDA2 SUB2 ;tmp/g STA2
 		;tmp/g LDA2 #0f GTH ?&k-long
@@ -276,11 +283,13 @@ BRK
 		&vlen
 			;tmp/h LDA2 LDA
 			DUP #0a EQU ?&v-end
-			#00 EQU ?&v-end
+			DUP #00 EQU ?&v-end
 			POP
 			;tmp/h LDA2 INC2 ;tmp/h STA2
 			!&vlen
 		&v-end
+		( the checked byte drains — only the pointer matters now )
+		POP
 		( value = [tmp/f, tmp/h), length in tmp/g )
 		;tmp/h LDA2 ;tmp/f LDA2 SUB2 ;tmp/g STA2
 		( dispatch )
