@@ -83,8 +83,14 @@ release yet, so everything lives under Unreleased.
   carried cur-lo. The search's origin now rides the ring (the
   `b` undo verified). The suite include chains also deduped and completed (the
   fork's include-resume breaks on duplicate sibling includes, and
-  several suites were silently resolving missing modules to `ffff` —
-  the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
+  several suites were silently resolving missing modules to `ffff`
+  — the fork errors on neither; flagged). The hazard is now concrete:
+  in the `win-test` build every label declared after the body's last
+  section resolved two bytes low (the head lagged two bytes), so
+  references silently landed on neighbouring cells — the test now
+  avoids test-local label blocks and rides the register file
+  (tmp/*, fmt-b), which every read-family build resolves correctly.
+  5/5 suites green; ROM 58,956
   bytes.
 
 ### Added
