@@ -178,6 +178,8 @@
 @toc/inv $1 ( the entry holding the page's start: ff = none )
 @toc/step-lo $2 @toc/step-hi $2 ( the percent's threshold step: size / 100 )
 @toc/thr-lo $2 @toc/thr-hi $2 ( the percent's next threshold )
+@toc/pi $1 ( the entries loop's index — pc/i is the paint
+  module's scratch and the paint-str's x store clobbers it )
 @toc/rm $1 ( the divide's remainder short )
 @toc/it $1 ( the divide's iteration counter )
 @toc/ql $2 @toc/qh $2 ( the divide's quotient pair )

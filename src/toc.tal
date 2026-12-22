@@ -401,27 +401,28 @@
 	!&done
 	&entries
 	( the entries: the row = 2 + the index, the level indents the x )
-	#00 ;pc/i STA
+	#00 ;toc/pi STA
 	&ent
-		;pc/i LDA ;toc/n LDA LTH ?&go
+		;toc/pi LDA ;toc/n LDA LTH ?&go
 		!&done
 		&go
 		( the x: x0 + the entry's level )
-		;pc/i LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+		;toc/pi LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
 		#0002 ADD2 LDA #00 SWP
 		;view/x0 LDA2 ADD2
-		( the y: y0 + 2 + the index )
-		;pc/i LDA #0002 ADD2
+		( the y: y0 + 2 + the index — the index widens first )
+		;toc/pi LDA #00 SWP #0002 ADD2
 		;view/y0 LDA2 ADD2
-		( the style: 1, or 0x81 on the page's entry )
+		( the style: 1, or 0x81 on the page's entry — the eq flag
+		  shifts into the high bit so the inversion actually lands )
 		#01
-		;pc/i LDA ;toc/inv LDA EQU
-		#80 AND ORA
+		;toc/pi LDA ;toc/inv LDA EQU
+		#07 SFT ORA
 		( the text at entry + 3 )
-		;pc/i LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+		;toc/pi LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
 		#0003 ADD2
 		paint-str
-		;pc/i LDA INC ;pc/i STA
+		;toc/pi LDA INC ;toc/pi STA
 		!&ent
 	&done
 	JMP2r
