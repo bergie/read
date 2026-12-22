@@ -138,7 +138,10 @@
 		;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 o32-sub
 		!&cand
 	&zero
-		#0000
+		( the branch carries the cur-lo; the candidate is zero on
+		  both halves, so drop it and push the zero pair )
+		POP2
+		#0000 #0000
 	&cand
 		( park the candidate: lo in pg/c, hi in pg/d )
 		;pg/d STA2

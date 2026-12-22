@@ -240,9 +240,13 @@
 	JMP2r
 	&hit
 	( the match: the window-relative span → the absolute offset →
-	  the seek lands on the match's page, the origin already pushed )
+	  the seek lands on the match's page; the origin rides the ring
+	  first so `b` undoes the search jump, reader.md 5.4 )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
 	;search-start LDA2 ;docwin SUB2
 	;doc/ws-lo LDA2 ADD2
+	( the seek wants the 32-bit pair: the match's hi word = 0 )
+	#0000
 	pages-seek
 	JMP2r
 	&invalid

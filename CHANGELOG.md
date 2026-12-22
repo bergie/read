@@ -19,16 +19,15 @@ release yet, so everything lives under Unreleased.
   view. The prompt captures the keyboard while open, reader.md 5.4.
   The prompt verifies end-to-end on the machine for small documents
   (the percent seek, the ring undo, the search's pattern persist);
-  the root cause found: the fork-built ROM's references in the
-  reader's modules resolve to wrong addresses — `pg/hi` compiles to
-  `0xe7e7` (lay/paint's address) — the fork's ref-name storage points
-  into the source buffer, and the include-resume's parent re-read
-  clobbers the module-refs' names (the same-tree pi-assembler build
-  resolves everything correctly; the fork-built ROM carries 13
-  self-referential JMI+0 bytes where the pi build carries none).
-  This is the fork's include-resume bug for a flat include list in
-  one parent — the editor's linear include chain avoids it. The fix
-  is a fork-internal change or a build-path decision. The suite include chains also deduped and completed (the
+  verified end-to-end on the machine against both fixtures: the
+  ordinal goto lands on the page start (286 for page 2), the percent
+  seek lands mid-document, the search seeks to the match's page, and
+  the ring undo returns on every path. The search's remaining fault
+  was a byte/short imbalance at the persist's mem-cpy (the length
+  passes as a short), fixed; the seek's target passes the match's
+  32-bit pair; the zero-candidate branch in the walk-back pops its
+  carried cur-lo. The search's origin now rides the ring (the
+  `b` undo verified). The suite include chains also deduped and completed (the
   fork's include-resume breaks on duplicate sibling includes, and
   several suites were silently resolving missing modules to `ffff` —
   the fork errors on neither; flagged). 5/5 suites green; ROM 58,956
