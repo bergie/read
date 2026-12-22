@@ -189,6 +189,7 @@
 @toc/blk-a $8 ( the addend: the scan cursor staged )
 @toc/blk-d $8 ( the divisor: the size staged )
 @toc/blk-r $8 ( the division's remainder )
+@toc/ps $1 @toc/xs $2 @toc/ys $2
 
 ( -- static regions -- )
 @theme/polar $1 @theme/user-pol $1 @theme/user $6

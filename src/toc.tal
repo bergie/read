@@ -419,7 +419,33 @@
 		#01
 		;toc/pi LDA ;toc/inv LDA EQU
 		#07 SFT ORA
-		( the text at entry + 3 )
+		( the quick-select number: the entries are numbered 1-9 so
+		  pressing the number jumps — the visible numbering is the
+		  key's on-screen affordance, reader.md 5.4. The digit parks
+		  in fmt-a, paint-str renders it, then the heading text shifts
+		  two cells right to make room. )
+		;toc/pi LDA INC #30 ADD ;fmt-a STA
+		#00 ;fmt-a INC2 STA
+		( the x: x0 + the entry's level — the number paints here, the
+		  text shifts two cells right )
+		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
+		#0002 ADD2 LDA #00 SWP
+		;view/x0 LDA2 ADD2
+		;toc/xs STA2
+		( the y: y0 + 2 + the index — the index widens first )
+		;toc/pi LDA #00 SWP #0002 ADD2
+		;view/y0 LDA2 ADD2
+		;toc/ys STA2
+		( the number: the digit in fmt-a, the same style )
+		;toc/ys LDA2
+		;toc/xs LDA2
+		;toc/ps LDA
+		;fmt-a
+		paint-str
+		( the text at entry + 3, two cells right of the number column )
+		;toc/ys LDA2
+		;toc/xs LDA2 #0002 ADD2
+		;toc/ps LDA
 		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		#0003 ADD2
 		paint-str
