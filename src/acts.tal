@@ -31,7 +31,7 @@
 	DUP #2f EQU ?&search    ( / )
 	DUP #6c EQU ?&links     ( l )
 	DUP #69 EQU ?&info      ( i )
-	DUP #74 EQU ?&toc       ( t )
+	DUP #63 EQU ?&toc       ( c: contents )
 	DUP #67 EQU ?&goto      ( g )
 	DUP #3f EQU ?&help      ( ? )
 	DUP #23 EQU ?&plumb     ( # )

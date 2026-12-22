@@ -285,11 +285,12 @@
 	;tmp/e STA2
 	( +0: off-hi, +1: off-lo, +2: level, +3: the text field —
 	  the value pushes first, the short address on top; the offset's
-	  bytes are the low bytes of the ls-hi and ls-lo cells )
-	;toc/ls-hi INC2 LDA ;tmp/e LDA2 STA
-	;tmp/e LDA2 INC2 DUP2 ;tmp/e STA2
+	  high byte is the low byte of ls-lo (bits 8-15), the low byte its
+	  low byte (bits 0-7) )
+	;toc/ls-lo LDA ;tmp/e LDA2 STA
+	;tmp/e LDA2 INC2 ;tmp/e STA2
 	;toc/ls-lo INC2 LDA ;tmp/e LDA2 STA
-	;tmp/e LDA2 INC2 DUP2 ;tmp/e STA2
+	;tmp/e LDA2 INC2 ;tmp/e STA2
 	;toc/lvl LDA ;tmp/e LDA2 STA
 	;tmp/e LDA2 INC2 ;toc/ep STA2
 	#00 ;toc/tx STA
@@ -509,11 +510,15 @@
 	;toc/sel LDA ;toc/n LDA LTH #00 EQU ?&empty
 	( the origin rides the ring before the jump )
 	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
-	( the entry's offset: the lo at +1, the hi at +0 )
+	( the entry's offset: the off-hi at +0 (the bits 8-15), the off-lo
+	  at +1 (the bits 0-7); the seek's pair: the slo = the offset's low
+	  word (the off-hi as the short's high byte, the off-lo as its low),
+	  the shi = the offset's high word (0) )
 	;toc/sel LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
-	INC2 LDA #00 SWP
-	;toc/sel LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
-	LDA #00 SWP
+	;tmp/e STA2
+	;tmp/e LDA2 LDA
+	;tmp/e LDA2 INC2 LDA
+	#0000
 	pages-seek
 	toc-close
 	JMP2r

@@ -5,7 +5,8 @@ All notable changes to `read.rom` are recorded here. The format follows
 release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
-- ToC drawer (`t`, reader.md 5.4): the drawer opens over the content
+- ToC drawer (`c`, reader.md 5.4 — `t` is the host font-scale
+  chord, so the drawer binding moves off it): the drawer opens over the content
   region, streams the document from byte 0 collecting ATX heading
   lines (`#`-`####`, the run's length capped 4, a space or line end
   follows the run), one frame-budgeted slice per screen vector tick —
@@ -21,8 +22,10 @@ release yet, so everything lives under Unreleased.
   `scanning NN%` on the title row (the percent's step derived once
   per pass from the size, then thresholds advanced by the cursor).
   The drawer verifies end-to-end on the machine for the small
-  fixture, and a 19-assertion `toc-test` covers the walk, the entry
-  parking, the page-turn math, the percent step and the keys.
+  fixture, and a the drawer verifies end-to-end on the machine (the offsets match
+  the fixture's headings byte-for-byte) and a 16-assertion `toc-test`
+  covers the walk, the entry parking, the page-turn math, the
+  percent step and the keys.
 - RAM layout re-laid (the reader.md 5.1 drift): the code grew past
   its §5.1 budget and spilled into every static buffer — the ring,
   the docstack, the hitbox, the link arena, the span and ledger
