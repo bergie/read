@@ -128,7 +128,8 @@
 		JMP2r
 	&toc
 		POP
-		;m-toc str-len toast-show
+		( the drawer opens: the ToC scan, reader.md 5.4 )
+		toc-open
 		JMP2r
 	&goto
 		POP

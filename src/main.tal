@@ -339,6 +339,13 @@ BRK
 
 ( -- : the screen vector: the dirty-gated repaint, HIG §4.1 )
 @on-screen ( -> )
+	( the drawer's walk slices through the frame vector, reader.md 5.4 )
+	;toc/on LDA #02 EQU ?&scan
+	!&repaint
+	&scan
+		toc-scan-frames
+		POP
+	&repaint
 	;page/dirty LDA #00 EQU ?&quiet
 	#00 ;page/dirty STA
 	paint-view
@@ -360,7 +367,14 @@ BRK
 			prompt-key
 			!&paint
 		&plain
+		( the open drawer owns the keyboard: the drawer's keys run and
+		  nothing else sees the key, reader.md 5.4 )
+		;toc/on LDA ?&toc-key
 			acts-key
+			!&paint
+		&toc-key
+			toc-key
+			!&paint
 	&paint
 		( the console front-end has no frame vector: it repaints
 		  synchronously )
@@ -428,6 +442,7 @@ BRK
 ~src/acts.tal
 ~src/paint.tal
 ~src/prompt.tal
+~src/toc.tal
 ~vendor/regex/regex.tal
 ~src/lib/font.tal
 ~src/vars.tal

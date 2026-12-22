@@ -185,8 +185,9 @@
 				#44 .Screen/sprite DEO
 				JMP2r
 
-( -- : clear the content region, then run the layout with painting )
-@paint-page ( -- )
+( -- : clear the content region's cells to the base color — the page
+  painter and the ToC drawer share it )
+@paint-clear ( -- )
 	#00 ;pc/i STA
 	&clear-rows
 		;pc/i LDA ;view/rows LDA LTH ?&clear-row
@@ -211,6 +212,11 @@
 				;pc/i LDA INC ;pc/i STA
 				!&clear-rows
 	&clear-done
+	JMP2r
+
+( -- : clear the content region, then run the layout with painting )
+@paint-page ( -- )
+	paint-clear
 	( the run paints through the layout painter — the hitbox table
 	  and the target arena belong to this page's pass alone )
 	link-reset
@@ -351,12 +357,18 @@
 		paint-empty
 		JMP2r
 	&doc
+		( the open drawer rides over the view, reader.md 5.4 )
+		;toc/on LDA ?&toc-paint
 		paint-page
 		paint-header
 		paint-bottom
 		( the open prompt rides over the indicator row )
 		prompt-paint
-	JMP2r
+		JMP2r
+	&toc-paint
+		toc-paint
+		JMP2r
+JMP2r
 
 ( the external-url toast prefix — the §5.8 url.tsv/fetch machinery
   lands with its slice )

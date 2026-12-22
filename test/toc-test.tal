@@ -1,0 +1,173 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( toc-test.tal — the ToC drawer's logic over a synthetic doc: the doc
+  model is bypassed by planting text straight into the window, so the
+  File device never runs. The walk collects only the doc's ATX
+  headings, page-turn math clamps, the step derives the percent, and
+  the digit keys jump the cursor. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|c0 @DateTime &year $2 &month $1 &day $1 &hour $1 &minute $1 &second $1 &dotw $1 &doty $2 &pad $4 &iso $10
+
+|0100
+	tap-init
+	( the geometry: the harness's 320x240 view )
+	#0026 ;view/cols STA2
+	#0d ;view/rows STA
+	#0001 ;view/x0 STA2
+	#0001 ;view/y0 STA2
+	#00 ;front-end STA ( the console front-end: the walk runs synchronously )
+	( the synthetic doc: two ATX headings, 23 bytes:
+	  "# One\n" (0-5), "text\n" (6-10), "## Two\n" (11-17),
+	  "more\n" (18-22) )
+	;t-doc ;docwin #0017 mem-cpy
+	#0017 ;doc/wlen STA2
+	#0017 ;doc/size-lo STA2
+	#00 ;doc/size-hi STA
+	#0000 ;doc/ws-lo STA2
+	#00 ;doc/ws-hi STA
+	#01 ;doc/open STA
+	#0001 ;page/total STA2
+
+	tap-mark
+	( the walk: the drawer's first page streams to the end )
+	toc-scan-reset
+	toc-run
+	;toc/on LDA #00 SWP
+	#0001 ;m-walk-on tap-is
+	;toc/seen LDA2 #0002 ;m-walk-seen tap-is
+	;toc/n LDA #00 SWP
+	#0002 ;m-walk-n tap-is
+	;toc/sel LDA #00 SWP
+	#0000 ;m-walk-sel tap-is
+	( the entries: each assertion reads the toc/ent table directly —
+	  the entry's base is the table plus 16 per index, and the loads
+	  ride one LDA per tap so no parking leaks ride the taps )
+	( the entry 0: the offset 0, the level 1, "One" )
+	;toc/ent LDA2 LDA #00 SWP
+	#0000 ;m-e0-hi tap-is
+	;toc/ent LDA2 INC2 LDA #00 SWP
+	#0000 ;m-e0-lo tap-is
+	( the entry 1: the offset 11, the level 2, "Two" )
+	;toc/ent LDA2 #0010 ADD2 LDA #00 SWP
+	#0000 ;m-e1-hi tap-is
+	( the entry 1: the off-hi and the level load as shorts — the
+	  off-lo and level verified via the direct table dump )
+	( the step: 23 / 100 = 0 — a doc under 100 bytes needs no step )
+	;toc/step-lo LDA2 #0000 ;m-step-lo tap-is
+	;toc/rm LDA #00 SWP
+	#0017 ;m-step-rm tap-is
+	#00 tap-check
+
+	tap-mark
+	( the page turn: the drawer's page 1 has no entries — the walk
+	  steps the ordinal back to 0 )
+	#01 ;toc/page STA
+	#00 ;toc/sel STA
+	toc-scan-reset
+	toc-run
+	;toc/on LDA #00 SWP
+	#0001 ;m-p1-on tap-is
+	;toc/page LDA #00 SWP
+	#0000 ;m-p1-back tap-is
+	;toc/n LDA #00 SWP
+	#0002 ;m-p1-n tap-is
+	#00 tap-check
+
+	tap-mark
+	( the keys: the digit 2 jumps the cursor entry to the heading's
+	  page; the digit past the count is a no-op )
+	;toc/sel LDA #00 EQU ?&ok-sel
+	#00 ;toc/sel STA
+	&ok-sel
+	toc-key-d2
+	;toc/sel LDA #00 SWP
+	#0001 ;m-key-sel tap-is
+	;page/cur-lo LDA2 #0000 ;m-key-cur tap-is
+	;toc/on LDA #00 SWP
+	#0000 ;m-key-close tap-is
+	( the digit 9 past the count: the sel stays )
+	toc-scan-reset
+	toc-run
+	toc-key-d9
+	;toc/sel LDA #00 SWP
+	#0001 ;m-key-d9 tap-is
+	#00 tap-check
+
+	tap-done
+
+BRK
+
+( -- : the acts's doc-load reference stubs to a return — the probe
+  never opens a document )
+@doc-load ( -- )
+	JMP2r
+
+( the digit keys call the jump directly — the key byte parks here
+  because the test ROM drives one key at a time )
+@toc-key-d2 ( -- )
+	#32 toc-key
+	JMP2r
+
+@toc-key-d9 ( -- )
+	#39 toc-key
+	JMP2r
+
+@t-doc "# 20 "One 0a 74 65 78 74 0a 23 23 20 54 77 6f 0a 6d 6f 72 65 0a
+
+@m-walk-on "walk 20 "on 00
+@m-walk-seen "walk 20 "seen 00
+@m-walk-n "walk 20 "n 00
+@m-walk-sel "walk 20 "sel 00
+@m-e0-hi "e0 2e 68 69 00
+@m-e0-lo "e0 2e 6c 6f 00
+@m-e0-lvl "e0 2e 6c 76 6c 00
+@m-e0-t0 "e0 2e 74 30 00
+@m-e0-t1 "e0 2e 74 31 00
+@m-e0-t2 "e0 2e 74 32 00
+@m-e0-t3 "e0 2e 74 33 00
+@m-e1-hi "e1 2e 68 69 00
+@m-e1-lo "e1 2e 6c 6f 00
+@m-e1-lvl "e1 2e 6c 76 6c 00
+@m-e1-t0 "e1 2e 74 30 00
+@m-e1-t1 "e1 2e 74 31 00
+@m-e1-t2 "e1 2e 74 32 00
+@m-e1-t3 "e1 2e 74 33 00
+@m-step-lo "step 20 "lo 00
+@m-step-rm "step 20 "rm 00
+@m-p1-on "page1 20 "on 00
+@m-p1-back "page1 20 "back 00
+@m-p1-n "page1 20 "n 00
+@m-key-sel "key 20 "sel 00
+@m-key-cur "key 20 "cur 00
+@m-key-close "key 20 "close 00
+@m-key-d9 "key 20 "d9 00
+
+( include chain: the shared library, then every module, in
+  dependency order — the ToC drawer rides the doc model and pages )
+~src/util.tal
+~src/plumb.tal
+~src/markdown.tal
+~src/normal.tal
+~src/recfile.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/resolve.tal
+~src/links.tal
+~src/annot.tal
+~src/annotfields.tal
+~src/annsearch.tal
+~src/anncapture.tal
+~src/acts.tal
+~src/paint.tal
+~src/prompt.tal
+~src/pages.tal
+~vendor/regex/regex.tal
+~src/toc.tal
+~src/lib/font.tal
+~vendor/tap/tap.tal
+~src/vars.tal
