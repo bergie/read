@@ -5,6 +5,22 @@ All notable changes to `read.rom` are recorded here. The format follows
 release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
+- Document window fixes (they broke every read past the first 16 KB
+  of any document larger than 32 KB): the reopen path's chunk base
+  masked only bit 14 (`#4000 AND2`), so offsets at or past `0x8000`
+  collapsed the base to zero and the skip loop discarded nothing —
+  the window content then sat `0x8000` ahead of `ws`, walks stopped
+  at the first mis-served byte, and back-window seeks served stale
+  bytes. The base now masks the low 14 bits (`#c000 AND2`) in both
+  the skip countdown and the `ws` write. The slide path also accepted
+  offsets up to `ws+0x8000` while its new window only spans
+  `[ws+0x2000, ws+0x6000)` — the reload now checks the offset against
+  that ceiling with a 32-bit compare and reopens past it. Backward
+  seeks (an offset below `ws`) can no longer be served by the
+  forward-only slide and reopen instead. A 21-assertion `win-test`
+  writes a real 0x8400-byte fixture file and checks `doc-peek` across
+  every window edge (`0x3fff/0x4000`, `0x7fff/0x8000`, the last byte,
+  past-end, four backward seeks, and a 17-offset sweep).
 - ToC drawer (`c`, reader.md 5.4 — `t` is the host font-scale
   chord, so the drawer binding moves off it): the drawer opens over the content
   region, streams the document from byte 0 collecting ATX heading
@@ -12,8 +28,8 @@ release yet, so everything lives under Unreleased.
   follows the run), one frame-budgeted slice per screen vector tick —
   the full heading list is never buffered, every drawer page
   re-streams, and Esc aborts a mid-walk pass. Entries park
-  nine-per-page in a 16-byte stride: off-hi, off-lo, level, then the
-  NUL-terminated text (12 chars); the indentation follows the
+  nine-per-page in a 36-byte stride: off-hi, off-lo, level, then the
+  NUL-terminated text (32 chars); the indentation follows the
   heading level and the entry holding the page's start byte renders
   inverted. `1`-`9` (or Enter on the cursor) jumps to that heading's
   page with the origin riding the ring, so `b` returns to where the
@@ -22,8 +38,8 @@ release yet, so everything lives under Unreleased.
   `scanning NN%` on the title row (the percent's step derived once
   per pass from the size, then thresholds advanced by the cursor).
   The drawer verifies end-to-end on the machine for the small
-  fixture, and a the drawer verifies end-to-end on the machine (the offsets match
-  the fixture's headings byte-for-byte) and a 16-assertion `toc-test`
+  fixture, and the drawer verifies end-to-end on the machine (the
+  offsets match the fixture's headings byte-for-byte) and a 16-assertion `toc-test`
   covers the walk, the entry parking, the page-turn math, the
   percent step and the keys.
 - RAM layout re-laid (the reader.md 5.1 drift): the code grew past

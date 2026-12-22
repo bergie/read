@@ -195,7 +195,7 @@
 |6900 @ring $800
 |7100 @docstack $400
 |7500 @hitbox $300
-|7800 @toc/ent $200 ( the current page's 9 entries: off-hi, off-lo, level, then the NUL-terminated text — the drawer re-streams per page, reader.md 5.4 )
+|7800 @toc/ent $200 ( the current page's 9 entries in a 36-byte stride: off-hi, off-lo, level, then the NUL-terminated text (32 chars) — the drawer re-streams per page, reader.md 5.4 )
 |7a00 @link-arena $900
 |8300 @spans $300
 |8600 @ledger $500

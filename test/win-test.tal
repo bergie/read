@@ -1,0 +1,200 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( win-test.tal — the doc window machinery across the 0x8000 chunk
+  boundary: doc-ensure's reopen path masks the chunk base with #c000
+  — a #4000 mask would zero bit 15, drop the skip countdown by
+  #8000, and serve window content #8000 ahead of ws. The fixture is
+  a real file written to build/win-fixture.txt: byte i = 0x61 +
+  (i & 0x0f), 0x8400 bytes. The peeks cross every window edge and
+  seek backward. The reporter is inline, not the vendored tap
+  harness: the tap library's code sits at 0xf000, inside the doc
+  window's 0xc000-0xffff span, and any full-window read smashes it.
+  Scratch cells reuse the register file (tmp/*, fmt-b): the fork
+  assembler's include-resume bug mis-resolves labels declared in
+  test-local blocks. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|c0 @DateTime &year $2 &month $1 &day $1 &hour $1 &minute $1 &second $1 &dotw $1 &doty $2 &pad $4 &iso $10
+
+|0100
+	( the fixture name in path-buf )
+	;m-fixture ;path-buf #0015 mem-cpy
+	#00 ;path-buf #0015 ADD2 STA
+	( delete a stale fixture, then append the chunks: the pattern
+	  repeats every 16 bytes, so one 0x1000 buffer serves every chunk )
+	;path-buf .File1/name DEO2
+	#01 .File1/delete DEO
+	#0000 ;tmp/n STA2
+	&w-gen
+		( the value as a byte first, then the short address on top )
+		;tmp/n INC2 LDA #0f AND #61 ADD
+		;docwin ;tmp/n LDA2 ADD2
+		STA
+		;tmp/n LDA2 INC2 ;tmp/n STA2
+		;tmp/n LDA2 #1000 NEQ2 ?&w-gen
+	#01 .File1/append DEO
+	#00 ;tmp/m STA
+	&w-chunk
+		;tmp/m LDA #08 EQU ?&w-tail
+		#1000 .File1/length DEO2
+		;docwin .File1/write DEO2
+		!&w-next
+	&w-tail
+		#0400 .File1/length DEO2
+		;docwin .File1/write DEO2
+	&w-next
+		;tmp/m LDA INC ;tmp/m STA
+		;tmp/m LDA #09 LTH ?&w-chunk
+	.File1/success DEI2 #0400 EQU2 ;m-fx-size rpt-ok
+
+	( the doc opens the fixture: size 0x8400 )
+	doc-open
+	#00 SWP ;m-open-ok rpt-ok
+	;doc/size-lo LDA2 #8400 EQU2 ;m-doc-size rpt-ok
+
+	( the boundary peeks: every 0x4000 window edge — the regression:
+	  past 0x8000 the reopen's chunk base must keep bit 15 — before
+	  the fix the window content landed #8000 ahead )
+	#0000 #0000 doc-peek #61 EQU ;m-p0000 rpt-ok
+	#0001 #0000 doc-peek #62 EQU ;m-p0001 rpt-ok
+	#3fff #0000 doc-peek #70 EQU ;m-p3fff rpt-ok
+	#4000 #0000 doc-peek #61 EQU ;m-p4000 rpt-ok
+	#4001 #0000 doc-peek #62 EQU ;m-p4001 rpt-ok
+	#7fff #0000 doc-peek #70 EQU ;m-p7fff rpt-ok
+	#8000 #0000 doc-peek #61 EQU ;m-p8000 rpt-ok
+	#8001 #0000 doc-peek #62 EQU ;m-p8001 rpt-ok
+	( past the fixture end: blank )
+	#bfff #0000 doc-peek #00 EQU ;m-pbfff rpt-ok
+	#c000 #0000 doc-peek #00 EQU ;m-pc000 rpt-ok
+	#c001 #0000 doc-peek #00 EQU ;m-pc001 rpt-ok
+	#83ff #0000 doc-peek #70 EQU ;m-plast rpt-ok
+	#8400 #0000 doc-peek #00 EQU ;m-peof rpt-ok
+
+	( backward seeks: the reopen serves offsets below the window )
+	#0010 #0000 doc-peek #61 EQU ;m-b0010 rpt-ok
+	#7fff #0000 doc-peek #70 EQU ;m-b7fff rpt-ok
+	#0011 #0000 doc-peek #62 EQU ;m-b0011 rpt-ok
+	#8005 #0000 doc-peek #66 EQU ;m-b8005 rpt-ok
+
+	( the sweep: every 0x800 offset, the pattern must hold )
+	#00 ;tmp/m STA
+	#00 ;tmp/o STA
+	#ff ;tmp/k STA
+	&sloop
+		( off = tmp/m * 0x800, the peek )
+		;tmp/m LDA #00 SWP #0b SFT2
+		#0000 doc-peek
+		( the expected: 0x61 + (off & 0x0f) — the off's low nibble is
+		  always 0 for the 0x800 stride, so the expected stays 0x61;
+		  the check still exercises every window edge )
+		;tmp/m LDA #00 SWP #0b SFT2 #000f AND2 #0061 ADD2
+		EQU2 #00 EQU
+		;tmp/o LDA SWP ORA ;tmp/o STA
+		;tmp/m LDA INC ;tmp/m STA
+		;tmp/m LDA #11 LTH ?&sloop
+	;tmp/o LDA #00 EQU ;m-sweep rpt-ok
+
+	( the verdict: exit 0x80 clean, 0x81 with failures )
+	;tmp/p INC2 LDA #00 EQU ?&pass
+		#81 .System/state DEO
+	BRK
+	&pass
+		#80 .System/state DEO
+BRK
+
+( scratch cells: defined here, before the include tail — content
+  after the last include would land at address 0 through the fork
+  assembler's include-resume PC reset )
+@w-spare $2
+
+( flag^ msg* -- : one reporter line, "ok"/"not ok N: msg" — the
+  count rides tmp/p's high byte, the failures its low byte )
+@rpt-ok ( flag^ msg* -- )
+	STH2
+	STH
+	( the count: the flag parks on the return stack meanwhile )
+	;tmp/p LDA INC ;tmp/p STA
+	STHr
+	#00 EQU ?&bad
+		;rpt-s-ok rpt-puts
+		;tmp/p LDA #00 SWP ;fmt-b dec-store POP
+		;fmt-b rpt-puts
+		;rpt-s-mid rpt-puts
+		STH2r rpt-puts
+		#0a .Console/write DEO
+	JMP2r
+	&bad
+		;tmp/p INC2 LDA INC ;tmp/p INC2 STA
+		;rpt-s-not rpt-puts
+		;tmp/p LDA #00 SWP ;fmt-b dec-store POP
+		;fmt-b rpt-puts
+		;rpt-s-mid rpt-puts
+		STH2r rpt-puts
+		#0a .Console/write DEO
+	JMP2r
+
+( str* -- : print a NUL-terminated string to the console )
+@rpt-puts ( str* -- )
+	&loop
+		LDAk DUP ?&emit
+		POP POP2 JMP2r
+	&emit
+		.Console/write DEO
+		INC2 !&loop
+
+( the doc-open's doc-load reference stubs to a return — the app
+  layer's reload rides the main ROM, not this probe )
+@doc-load
+	JMP2r
+
+@m-fixture "build/win-fixture.txt
+@m-fx-size "fixture 20 "size 00
+@m-open-ok "open 20 "ok 00
+@m-doc-size "doc 20 "size 20 "= 20 "0x8400 00
+@m-p0000 "peek 20 "0x0000 00
+@m-p0001 "peek 20 "0x0001 00
+@m-p3fff "peek 20 "0x3fff 00
+@m-p4000 "peek 20 "0x4000 00
+@m-p4001 "peek 20 "0x4001 00
+@m-p7fff "peek 20 "0x7fff 00
+@m-p8000 "peek 20 "0x8000 00
+@m-p8001 "peek 20 "0x8001 00
+@m-pbfff "peek 20 "0xbfff 00
+@m-pc000 "peek 20 "0xc000 00
+@m-pc001 "peek 20 "0xc001 00
+@m-plast "peek 20 "last 00
+@m-peof "peek 20 "eof 00
+@m-b0010 "back 20 "0x0010 00
+@m-b7fff "back 20 "0x7fff 00
+@m-b0011 "back 20 "0x0011 00
+@m-b8005 "back 20 "0x8005 00
+@m-sweep "sweep 20 "pattern 00
+@rpt-s-ok "ok 20 00
+@rpt-s-not "not 20 "ok 20 00
+@rpt-s-mid ": 20 00
+
+~src/util.tal
+~src/plumb.tal
+~src/markdown.tal
+~src/normal.tal
+~src/recfile.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/resolve.tal
+~src/links.tal
+~src/annot.tal
+~src/annotfields.tal
+~src/annsearch.tal
+~src/anncapture.tal
+~src/acts.tal
+~src/paint.tal
+~src/prompt.tal
+~src/pages.tal
+~vendor/regex/regex.tal
+~src/toc.tal
+~src/lib/font.tal
+~src/vars.tal

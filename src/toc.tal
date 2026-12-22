@@ -5,8 +5,9 @@
   space or line end follows the run), one frame-budgeted slice per
   screen vector tick — the full heading list is never buffered, every
   drawer page re-streams, and Esc aborts a mid-walk pass. Entries
-  park nine-per-page in a 16-byte stride at toc/ent: off-hi, off-lo,
-  level, then the NUL-terminated text (12 chars). The entry holding
+  park nine-per-page in a 36-byte stride at toc/ent: off-hi, off-lo,
+  level, then the NUL-terminated text (32 chars — the drawer's width
+  minus the level indent). The entry holding
   the page's start byte renders inverted. 1-9 or Enter jumps the
   cursor, Space/b page the drawer, Esc closes. Scratch: toc/* — the
   entries park in toc/ent (0x7800, the hitbox/link gap). )
@@ -281,7 +282,7 @@
 	SUB2
 	DUP2 #0008 GTH2 ?&drop
 	( the entry parks: the entry's base, then the three header bytes )
-	#0010 MUL2 ;toc/ent ADD2
+	#0024 MUL2 ;toc/ent ADD2
 	;tmp/e STA2
 	( +0: off-hi, +1: off-lo, +2: level, +3: the text field —
 	  the value pushes first, the short address on top; the offset's
@@ -303,7 +304,7 @@
   cap, the rest drops )
 @toc-put ( b^ -- )
 	;toc/ep LDA2 #0000 EQU2 ?&none
-	;toc/tx LDA #0c EQU ?&none
+	;toc/tx LDA #20 EQU ?&none
 	( mem[ep] = b, then the pointer and the count advance )
 	;toc/ep LDA2 STA
 	;toc/ep LDA2 INC2 ;toc/ep STA2
@@ -407,7 +408,7 @@
 		!&done
 		&go
 		( the x: x0 + the entry's level )
-		;toc/pi LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		#0002 ADD2 LDA #00 SWP
 		;view/x0 LDA2 ADD2
 		( the y: y0 + 2 + the index — the index widens first )
@@ -419,7 +420,7 @@
 		;toc/pi LDA ;toc/inv LDA EQU
 		#07 SFT ORA
 		( the text at entry + 3 )
-		;toc/pi LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		#0003 ADD2
 		paint-str
 		;toc/pi LDA INC ;toc/pi STA
@@ -438,9 +439,9 @@
 	&cmp
 		( cur < the entry's offset ? the rest starts past the page )
 		;page/cur-lo LDA2 ;page/cur-hi LDA2
-		;pc/k LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+		;pc/k LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		INC2 LDA #00 SWP
-		;pc/k LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+		;pc/k LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		LDA #00 SWP
 		o32-lt ?&past
 		( the entry sits at or before the page's start: it holds )
@@ -515,7 +516,7 @@
 	  at +1 (the bits 0-7); the seek's pair: the slo = the offset's low
 	  word (the off-hi as the short's high byte, the off-lo as its low),
 	  the shi = the offset's high word (0) )
-	;toc/sel LDA #00 SWP #0010 MUL2 ;toc/ent ADD2
+	;toc/sel LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 	;tmp/e STA2
 	;tmp/e LDA2 LDA
 	;tmp/e LDA2 INC2 LDA

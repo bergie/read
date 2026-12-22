@@ -133,7 +133,10 @@
 		!&reload
 	&same
 		POP
-		;doc/a LDA2 ;doc/ws-lo LDA2 LTH2 ?&reload
+		( the offset below the window start cannot be served by the
+		  slide — the slide only ever advances ws forward, so behind
+		  the window the reopen is the only path back )
+		;doc/a LDA2 ;doc/ws-lo LDA2 LTH2 ?&reopen
 		;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
 		;doc/wlen LDA2 LTH2 ?&ok
 		!&reload
@@ -141,40 +144,53 @@
 	JMP2r
 	&reload
 	( slide path: the cursor continues and the target chunk is the
-	  next one )
+	  next one — but only while the offset stays under the new
+	  window's ceiling: the slide keeps the window's head (the old
+	  second half) and reads 8K new, so the new window spans
+	  [ws+0x2000, ws+0x6000). The reload's precondition already puts
+	  the offset at or past ws+0x4000, so the upper bound decides;
+	  offsets past the ceiling reopen. The old base-equality check
+	  accepted offsets up to ws+0x8000, leaving the top half of the
+	  old window's range unserved after the slide. )
 	;doc/cont LDA #00 EQU ?&reopen
 	;doc/wlen LDA2 #4000 EQU2 #00 EQU ?&reopen
-	( base = off & 0x8000-aligned, parked for the compare )
-	;doc/a LDA2 #4000 AND2 ;doc/c STA2
-	;doc/b INC LDA #00 SWP ;doc/d STA2
-	( next = ws + 0x8000, carry when ws-lo has its top bit )
-	;doc/ws-lo LDA2 #4000 ADD2 ;doc/e STA2
-	( the carry: the 0x8000 bit of ws-lo plus the hi byte )
-	;doc/ws-lo LDA2 #4000 AND2 #0000 NEQ2
+	( the ceiling: next = ws + 0x6000, the carry when the low word
+	  wraps — the carry parks under, the address rides on top for the
+	  STA )
+	;doc/ws-lo LDA2 #6000 ADD2 ;doc/e STA2
+	;doc/ws-lo LDA2 ;doc/ws-lo LDA2 #6000 ADD2 LTH2
+	#00 EQU
 	;doc/ws-hi INC LDA ADD
-	;doc/e INC2 STA
-	;doc/c LDA2 ;doc/e LDA2 EQU2 #00 EQU ?&reopen
-	;doc/d LDA2 NIP ;doc/e INC2 LDA NEQ ?&reopen
-	( slide: keep the 16 KB tail, read the next 16 KB )
+	;doc/e INC2
+	STA
+	( the offset under the ceiling ? slide, else reopen )
+	;doc/a LDA2 ;doc/b LDA2
+	;doc/e LDA2 ;doc/e INC2 LDA #00 SWP
+	o32-lt #00 EQU ?&reopen
+	( slide: the old window's second half moves to the window's
+	  front, the new 8 KB read fills the back )
 	;docwin #2000 ADD2 ;docwin #2000 mem-cpy
 	#2000 .File1/length DEO2
 	;docwin #2000 ADD2 .File1/read DEO2
-	( wlen = wlen - 0x4000 + n )
+	( wlen = wlen - 0x2000 + n )
 	;doc/wlen LDA2 #2000 SUB2
 	.File1/success DEI2 ADD2
 	;doc/wlen STA2
-	( ws += 0x4000 )
+	( ws += 0x2000 )
 	;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 o32-add
 	;doc/ws-hi STA2 ;doc/ws-lo STA2
 	( the cursor continues when the slide read filled up )
 	.File1/success DEI2 #2000 EQU2 ;doc/cont STA
 	JMP2r
 	&reopen
-	( base = off with the low 15 bits masked off, split into c/d as
-	  the 32-bit skip countdown: lo from off-lo & 0x8000, hi from the
-	  offset's hi word. Re-open the file so the read cursor returns
-	  to 0 before the discard reads. )
-	;doc/a LDA2 #4000 AND2 ;doc/c STA2
+	( base = off with the low 14 bits masked off (#c000 keeps bits
+	  14-15), split into c/d as the 32-bit skip countdown: lo from
+	  off-lo & #c000, hi from the offset's hi word. Re-open the file
+	  so the read cursor returns to 0 before the discard reads. A
+	  #4000 mask here would zero bit 15 — for offsets past #8000 the
+	  base collapses to 0 and the window content lands #8000 ahead of
+	  ws. )
+	;doc/a LDA2 #c000 AND2 ;doc/c STA2
 	;doc/b INC LDA #00 SWP ;doc/d STA2
 	;path-buf .File1/name DEO2
 	( discard reads down to the chunk base )
@@ -183,7 +199,7 @@
 		#4000 .File1/length DEO2
 		;docwin .File1/read DEO2
 		.File1/success DEI2 #0000 EQU2 ?&skip-done
-		( rem -= 0x8000 )
+		( rem -= #4000 — one 16K discard read per pass )
 		;doc/c LDA2 ;doc/d LDA2 #4000 o32-sub
 		;doc/d STA2 ;doc/c STA2
 		!&skip
@@ -194,7 +210,7 @@
 	#4000 EQU2 ;doc/cont STA
 	( ws = the chunk base, recomputed — the skip loop consumed the
 	  parked countdown in doc/c..d, and doc/a..b still hold the offset )
-	;doc/a LDA2 #4000 AND2 ;doc/ws-lo STA2
+	;doc/a LDA2 #c000 AND2 ;doc/ws-lo STA2
 	;doc/b INC LDA ;doc/ws-hi INC STA
 	JMP2r
 
