@@ -38,7 +38,7 @@
 	#0000 ;doc/size-hi STA2
 	#0040 ;doc/hash-cap STA2
 	&pass
-		#8000 .File1/length DEO2
+		#4000 .File1/length DEO2
 		;docwin .File1/read DEO2
 		.File1/success DEI2
 		DUP2 #0000 EQU2 ?&done
@@ -64,13 +64,13 @@
 		;doc/size-hi STA2 ;doc/size-lo STA2
 		.File1/success DEI2 DUP2 ;doc/wlen STA2
 		( full chunk ? slide and continue )
-		#8000 LTH2 ?&done
-		;docwin #4000 ADD2 ;docwin #4000 mem-cpy
-		#4000 .File1/length DEO2
-		;docwin #4000 ADD2 .File1/read DEO2
+		#4000 LTH2 ?&done
+		;docwin #2000 ADD2 ;docwin #2000 mem-cpy
+		#2000 .File1/length DEO2
+		;docwin #2000 ADD2 .File1/read DEO2
 		( the slide read hashes too, under the same cap )
 		;doc/hash-cap LDA2 #0000 EQU2 ?&slide-size
-		;docwin #4000 ADD2 ;doc/hash-cap LDA2 fnv-buf
+		;docwin #2000 ADD2 ;doc/hash-cap LDA2 fnv-buf
 		#0000 ;doc/hash-cap STA2
 		&slide-size
 		( size += n )
@@ -78,13 +78,13 @@
 		o32-add
 		;doc/size-hi STA2 ;doc/size-lo STA2
 		( wlen = wlen - 0x4000 + n, ws += 0x4000 )
-		;doc/wlen LDA2 #4000 SUB2 .File1/success DEI2 ADD2
+		;doc/wlen LDA2 #2000 SUB2 .File1/success DEI2 ADD2
 		;doc/wlen STA2
-		;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #4000 o32-add
+		;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 o32-add
 		;doc/ws-hi STA2 ;doc/ws-lo STA2
 		( the cursor continues when the slide read filled up )
-		.File1/success DEI2 #4000 EQU2 ;doc/cont STA
-		.File1/success DEI2 #4000 LTH2 ?&done
+		.File1/success DEI2 #2000 EQU2 ;doc/cont STA
+		.File1/success DEI2 #2000 LTH2 ?&done
 		!&pass
 	&done
 	( the hash parks for the annotation fast path: the fnv buffer
@@ -94,7 +94,7 @@
 	( a multi-chunk file leaves the window at the tail — reposition
 	  to the start )
 	;doc/size-hi LDA2 #0000 NEQ2 ?&repos
-	;doc/size-lo LDA2 #8000 GTH2 #00 EQU ?&ready
+	;doc/size-lo LDA2 #4000 GTH2 #00 EQU ?&ready
 	&repos
 	#0000 #0000 doc-ensure
 	&ready
@@ -143,58 +143,58 @@
 	( slide path: the cursor continues and the target chunk is the
 	  next one )
 	;doc/cont LDA #00 EQU ?&reopen
-	;doc/wlen LDA2 #8000 EQU2 #00 EQU ?&reopen
+	;doc/wlen LDA2 #4000 EQU2 #00 EQU ?&reopen
 	( base = off & 0x8000-aligned, parked for the compare )
-	;doc/a LDA2 #8000 AND2 ;doc/c STA2
+	;doc/a LDA2 #4000 AND2 ;doc/c STA2
 	;doc/b INC LDA #00 SWP ;doc/d STA2
 	( next = ws + 0x8000, carry when ws-lo has its top bit )
-	;doc/ws-lo LDA2 #8000 ADD2 ;doc/e STA2
+	;doc/ws-lo LDA2 #4000 ADD2 ;doc/e STA2
 	( the carry: the 0x8000 bit of ws-lo plus the hi byte )
-	;doc/ws-lo LDA2 #8000 AND2 #0000 NEQ2
+	;doc/ws-lo LDA2 #4000 AND2 #0000 NEQ2
 	;doc/ws-hi INC LDA ADD
 	;doc/e INC2 STA
 	;doc/c LDA2 ;doc/e LDA2 EQU2 #00 EQU ?&reopen
 	;doc/d LDA2 NIP ;doc/e INC2 LDA NEQ ?&reopen
 	( slide: keep the 16 KB tail, read the next 16 KB )
-	;docwin #4000 ADD2 ;docwin #4000 mem-cpy
-	#4000 .File1/length DEO2
-	;docwin #4000 ADD2 .File1/read DEO2
+	;docwin #2000 ADD2 ;docwin #2000 mem-cpy
+	#2000 .File1/length DEO2
+	;docwin #2000 ADD2 .File1/read DEO2
 	( wlen = wlen - 0x4000 + n )
-	;doc/wlen LDA2 #4000 SUB2
+	;doc/wlen LDA2 #2000 SUB2
 	.File1/success DEI2 ADD2
 	;doc/wlen STA2
 	( ws += 0x4000 )
-	;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #4000 o32-add
+	;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 o32-add
 	;doc/ws-hi STA2 ;doc/ws-lo STA2
 	( the cursor continues when the slide read filled up )
-	.File1/success DEI2 #4000 EQU2 ;doc/cont STA
+	.File1/success DEI2 #2000 EQU2 ;doc/cont STA
 	JMP2r
 	&reopen
 	( base = off with the low 15 bits masked off, split into c/d as
 	  the 32-bit skip countdown: lo from off-lo & 0x8000, hi from the
 	  offset's hi word. Re-open the file so the read cursor returns
 	  to 0 before the discard reads. )
-	;doc/a LDA2 #8000 AND2 ;doc/c STA2
+	;doc/a LDA2 #4000 AND2 ;doc/c STA2
 	;doc/b INC LDA #00 SWP ;doc/d STA2
 	;path-buf .File1/name DEO2
 	( discard reads down to the chunk base )
 	&skip
 		;doc/c LDA2 ;doc/d LDA2 o32-zero ?&skip-done
-		#8000 .File1/length DEO2
+		#4000 .File1/length DEO2
 		;docwin .File1/read DEO2
 		.File1/success DEI2 #0000 EQU2 ?&skip-done
 		( rem -= 0x8000 )
-		;doc/c LDA2 ;doc/d LDA2 #8000 o32-sub
+		;doc/c LDA2 ;doc/d LDA2 #4000 o32-sub
 		;doc/d STA2 ;doc/c STA2
 		!&skip
 	&skip-done
-	#8000 .File1/length DEO2
+	#4000 .File1/length DEO2
 	;docwin .File1/read DEO2
 	.File1/success DEI2 DUP2 ;doc/wlen STA2
-	#8000 EQU2 ;doc/cont STA
+	#4000 EQU2 ;doc/cont STA
 	( ws = the chunk base, recomputed — the skip loop consumed the
 	  parked countdown in doc/c..d, and doc/a..b still hold the offset )
-	;doc/a LDA2 #8000 AND2 ;doc/ws-lo STA2
+	;doc/a LDA2 #4000 AND2 ;doc/ws-lo STA2
 	;doc/b INC LDA ;doc/ws-hi INC STA
 	JMP2r
 

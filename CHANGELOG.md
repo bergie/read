@@ -5,6 +5,23 @@ All notable changes to `read.rom` are recorded here. The format follows
 release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
+- RAM layout re-laid (the reader.md 5.1 drift): the code grew past
+  its §5.1 budget and spilled into every static buffer — the ring,
+  the docstack, the hitbox, the link arena, the span and ledger
+  tables, the staging buffers and the first bytes of the docwin all
+  overlapped code, so runtime writes (ring pushes, doc loads)
+  silently corrupted routines that happened to live there. Buffers
+  and the register file now sit above the code; the document window
+  shrinks to a 16 KB power-of-two chunk (doc-open's chunk reads and
+  doc-ensure's slide math follow), and the font atlas moves out of
+  the window to sit below the buffers. The ROM file drops the buffer
+  gap padding and shrinks accordingly.
+- Test include chains completed: the annot/bal/lay/loop suites
+  referenced normal/recfile/regex/toc modules their chains lacked,
+  and the fork assembler masked the failures as `Reference invalid`
+  warnings (the silent 0xffff hazard). The stock assembler now
+  validates the chains; the suites also gain the DateTime and File2
+  device declarations the annotation code paths touch.
 - The bottom prompt bar (reader.md 5.4, partial): `g` opens the go-to
   page line, `/` the search line — one line editor on the bottom
   indicator row, append-and-backspace with the prefix guard, Enter

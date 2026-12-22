@@ -44,7 +44,7 @@
   handler and the deep-link parser pushed the write pointer past it),
   and the pads rewound into code. The register file leaves its
   reader.md 5.1 placement at 0x2f00 — a documented deviation. )
-|e750
+|aa48
 @read-key $1
 @sys $2 &w $2 &h $2
 @view $2 &cols $2 &rows $1 &x0 $2 &y0 $2
@@ -69,9 +69,9 @@
 &m $2 &n $2 &o $2 &p $2
 
 ( the module scratch blocks follow the register file )
-|e7c0 @doc/a $2 ( parked offset lo ) @doc/b $2 ( parked offset hi )
+|aab8 @doc/a $2 ( parked offset lo ) @doc/b $2 ( parked offset hi )
 @doc/c $2 @doc/d $2 @doc/e $2
-|e7d0 @lay/x $1 @lay/y $1 @lay/style $1 @lay/w $1
+|aac8 @lay/x $1 @lay/y $1 @lay/style $1 @lay/w $1
 @lay/plo $2 @lay/phi $2
 @lay/wlo $2 @lay/whi $2
 @lay/clo $2 @lay/chi $2
@@ -82,46 +82,46 @@
 @lay/s1 $2 @lay/s2 $2
 @lay/buf-b $1 @lay/buf-st $1
 @lay/n $2 ( the page counter scratch )
-|e800 @span/n $1
+|aaf8 @span/n $1
 @span/p $2 @span/q $2 @span/a $2
 @span/e1 $2 @span/e2 $2 @span/i $1
-|e810 @inl/state $1 ( 0 plain, 1 label, 2 target, 3 img-label, 5 url )
+|ab08 @inl/state $1 ( 0 plain, 1 label, 2 target, 3 img-label, 5 url )
 @inl/em $1 @inl/emp $1
 @inl/tn $1 ( the capture length )
 @inl/pending $1 ( a target waits: the next link-styled flush registers )
 @inl/i $1 ( the scan and emit cursor )
-|e820 @link/n $2 @link/ptr $2 @link/focus $1
+|ab18 @link/n $2 @link/ptr $2 @link/focus $1
 @link/a $2 @link/b $2 @link/c $1 @link/d $2 @link/e1 $1
 @link/e2 $2 @link/f $2 @link/g $2 @link/h $1
-|e840 @pg/a $2 @pg/b $2 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
+|ab38 @pg/a $2 @pg/b $2 @pg/lo $2 @pg/hi $2 @pg/c $2 @pg/d $2
 @pg/e $2 @pg/f $2
 @rg/n $2 @rg/p $2 @rg/q $2 @rg/r $2 @rg/s $1 @rg/t $2
-|e860 @title/len $1
+|ab58 @title/len $1
 @pc/c $1 @pc/st $1 @pc/f $1 @pc/i $1 @pc/j $1 @pc/k $1
 @pc/y $2 @pc/l2 $2 @pc/xx $2 @pc/yy $2 @pc/ga $2
-|e880 @front-end $1
-|e890 @arg-n $2 @arg-ct $1
+|ab78 @front-end $1
+|ab88 @arg-n $2 @arg-ct $1
 @open-cur-lo $2 @open-cur-hi $2 @open-page $2
 @open-flags $1
 @plumb-ret $10
-|e8b0 @lay-word $60 @lay-wstyle $60
-|e970 @inl/tmp $50 ( the captured target staging )
-|e9c0 @title-buf $1e
-|e9e0 @fnv $8
+|aba8 @lay-word $60 @lay-wstyle $60
+|ac68 @inl/tmp $50 ( the captured target staging )
+|acb8 @title-buf $1e
+|acd8 @fnv $8
 @fnv-t $8 ( the <<40 term )
 @fnv-s $8 ( the running x<<b term )
 @fnv-a $8 ( the x*0x1b3 accumulator )
 @dec-scratch $6
-|ea20 @arg-stage $100
-|eb20 @open-key $10
-|eb40 @ds/n $1 @ds/o-lo $2 @ds/o-hi $1
-|eb50 @plumb-slug $2 @plumb-pathp $2
+|ad18 @arg-stage $100
+|ae18 @open-key $10
+|ae38 @ds/n $1 @ds/o-lo $2 @ds/o-hi $1
+|ae48 @plumb-slug $2 @plumb-pathp $2
 
 ( the annotation sidecar store: reader.md 11 — the record table is
   16 fixed 208-byte slots (id, anchor, prefix, suffix, section, body,
   doc_hash, offset, kind, layer, flags), the stage holds one sidecar
   read, and the norm buffers carry the 11.3 normalized forms )
-|eb54 @ann/n $1 @ann/hd $1 @ann/k $1 @ann/e $1
+|ae4c @ann/n $1 @ann/hd $1 @ann/k $1 @ann/e $1
 @ann/b $2 ( the parse walk cursor )
 @ann/c $2 ( the record base )
 @ann/d $2 ( the sidecar byte count )
@@ -132,11 +132,11 @@
   may not share it; the second byte was pad )
 @norm/dst $2 @norm/cap $1 @norm/n $1
 @norm/ls $1 @norm/mk $1 @norm/u8 $1 @norm/lbl $1
-|eb78 @norm-a $50 ( the anchor's normalized form )
-|ebc8 @norm-p $20 ( the record prefix's normalized form )
-|ebe8 @norm-buf $90 ( the candidate staging )
-|ec78 @ann-stage $600 ( the sidecar read staging )
-|f278 @annots $d00 ( 16 x 208-byte annotation records )
+|9100 @norm-a $50 ( the anchor's normalized form )
+|9150 @norm-p $20 ( the record prefix's normalized form )
+|9170 @norm-buf $90 ( the candidate staging )
+|9200 @ann-stage $600 ( the sidecar read staging )
+|9c48 @annots $d00 ( 16 x 208-byte annotation records )
 
 ( the annotation write side: the 5.7 highlight capture and the 11.8
   record composer. The capture walks the page's rendered cells, so the
@@ -147,7 +147,7 @@
 @hl/b-lo $2 @hl/b-hi $1 ( the selection's end off32 )
 @hl/word $1 ( the selection is word-aligned )
 @hl/normn $1 ( the captured anchor's normalized length )
-|ee00 @hl-norm $50 ( the captured anchor's normalized form )
+|9bf8 @hl-norm $50 ( the captured anchor's normalized form )
 @ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
 @ann-w/n $2 ( the composed record's byte count )
 @ann-w/id $8 ( the composing record's fnv id bytes )
@@ -158,23 +158,51 @@
 @ann-w/last $1 ( the last recfile byte written )
 @ann-w/hex $14 ( the 16-hex-digit staging, plus room for the NUL )
 @ann-w/lo $2 @ann-w/hi $2 ( the composer's scratch offsets )
-|ee80 @ann-w-stage $3f8 ( the sidecar rewrite staging, 1016 bytes —
-  the room ends where the records table begins at 0xf278 )
+|9800 @ann-w-stage $3f8 ( the sidecar rewrite staging, 1016 bytes —
+  the room ends where the highlight normalization begins )
+
+( -- the ToC drawer's state, reader.md 5.4 — the pad between the
+  records table and the module scratch. The walk streams the document
+  from byte 0 a frame-slice at a time; every drawer page re-streams,
+  the full heading list is never buffered )
+|a948 @toc &on $1 ( 0 closed, 1 shown, 2 walking )
+&ln $1 ( the line state: 0 plain, 1 hash run, 2 heading text )
+&page $1 ( the drawer's page ordinal ) &n $1 ( the page's entry count ) &sel $1 ( the cursor entry, 0-based )
+&lvl $1 ( the pending heading's level, 0 = not a heading )
+@toc/tx $1 ( the active entry's stored text length )
+@toc/ep $2 ( the active entry's text pointer, 0 = not storing )
+@toc/sc-lo $2 @toc/sc-hi $2 ( the walk's byte cursor )
+@toc/ls-lo $2 @toc/ls-hi $2 ( the current line's start offset )
+@toc/seen $2 ( the headings seen so far, the page's skip base )
+@toc/pct $1 ( the walk's percent, for the progress row )
+@toc/inv $1 ( the entry holding the page's start: ff = none )
+@toc/step-lo $2 @toc/step-hi $2 ( the percent's threshold step: size / 100 )
+@toc/thr-lo $2 @toc/thr-hi $2 ( the percent's next threshold )
+@toc/rm $1 ( the divide's remainder short )
+@toc/it $1 ( the divide's iteration counter )
+@toc/ql $2 @toc/qh $2 ( the divide's quotient pair )
+( the percent math's 64-bit blocks — the walk's own helpers, the
+  words little-to-most: the +0 short is the low word )
+@toc/blk-n $8 ( the numerator: sc * 100 )
+@toc/blk-a $8 ( the addend: the scan cursor staged )
+@toc/blk-d $8 ( the divisor: the size staged )
+@toc/blk-r $8 ( the division's remainder )
 
 ( -- static regions -- )
 @theme/polar $1 @theme/user-pol $1 @theme/user $6
-|3900 @ring $800
-|4100 @docstack $400
-|4500 @hitbox $300
-|4f00 @link-arena $900
-|5100 @spans $300
-|5400 @ledger $500
-|5900 @io-stage $200
-|5b00 @path-buf $100
-|5c00 @pat-buf $40
-|5c40 @prompt-buf $40
-|5c80 @fmt-a $18
-|5c98 @fmt-b $18
-|5cb0 @toast-buf $50
-|5d00 @spool-buf $200
-|6000 @docwin $8000
+|6900 @ring $800
+|7100 @docstack $400
+|7500 @hitbox $300
+|7800 @toc/ent $200 ( the current page's 9 entries: off-hi, off-lo, level, then the NUL-terminated text — the drawer re-streams per page, reader.md 5.4 )
+|7a00 @link-arena $900
+|8300 @spans $300
+|8600 @ledger $500
+|8b00 @io-stage $200
+|8d00 @path-buf $100
+|8e00 @pat-buf $40
+|8e40 @prompt-buf $40
+|8e80 @fmt-a $18
+|8e98 @fmt-b $18
+|8eb0 @toast-buf $50
+|8f00 @spool-buf $200
+|c000 @docwin $4000

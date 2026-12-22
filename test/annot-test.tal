@@ -174,8 +174,10 @@ BRK
 ~src/plumb.tal
 ~src/links.tal
 ~src/pages.tal
+~src/toc.tal
 ~src/acts.tal
 ~src/paint.tal
+~vendor/regex/regex.tal
 ~src/prompt.tal
 ~src/lib/font.tal
 ( the acts's doc-load reference stubs to a return — the probe never
