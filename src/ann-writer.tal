@@ -1,0 +1,197 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( ann-writer.tal — the highlight capture bridge and the annotation
+  record composition: the id hash, the normalized anchor and the field
+  writer's staging, reader.md 6 )
+
+@hl-capture ( -- )
+	( the anchor: the selection's bytes normalize into hl-norm — the
+	  window address is docwin + (a - ws); ws is 0 in the first window
+	  and the selection never leaves it, so the offset adds directly )
+	;hl-norm #50 norm-dst
+	;docwin ;hl/a-lo LDA2 ADD2
+	( the len: b - a )
+	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
+	norm-from
+	;norm/n LDA ;hl/normn STA
+	( the prefix: 24 raw bytes before the selection, floored at the
+	  doc head — the window [a-24, a) normalizes, its length
+	  min(24, a) decides the route before the pushes )
+	;norm-p #20 norm-dst
+	( a >= 24 ? the full window : the floor )
+	;hl/a-hi LDA #00 NEQ ?&pre-full
+	;hl/a-lo LDA #0024 LTH ?&pre-tiny
+		( the full window: start a-24, len 24 )
+		;docwin ;hl/a-lo LDA2 #0024 SUB2 ADD2
+		#0024
+		!&pre-run
+	&pre-full
+		( the floor: start 0, len a )
+		;docwin
+		;hl/a-lo LDA2
+		!&pre-run
+	&pre-tiny
+		( the floor: start 0, len a )
+		;docwin
+		;hl/a-lo LDA2
+	&pre-run
+		norm-from
+	JMP2r
+
+( -- : compose the 11.4 record into the staging block — one field per
+  line, the blank line, then the id. The composer writes:
+    id: h-<16hex>
+    created: <ISO-8601>
+    offset: <start>,<len>
+    prefix: <normalized prefix>
+    anchor: <normalized anchor>
+    suffix: <normalized suffix>
+    kind: <token>
+    doc_hash: <16hex>
+    body: <the composed body>
+  followed by the blank line. The sidecar rewrite appends the record
+  to the existing sidecar text (or starts one). )
+@ann-w-compose ( -- ok^ )
+	( the id: fnv1a64 over the work URI + NUL + the normalized anchor )
+	fnv-reset
+	;s-work-uri #0013 fnv-buf
+	#00 fnv-byte
+	;hl-norm ;hl/normn LDA #00 SWP fnv-buf
+	( the id bytes copy into the id cell: the shorts push
+	  value-first, then the address — the STA2 order )
+	;fnv #0006 ADD2 LDA2
+	;ann-w/id #0006 ADD2
+	STA2
+	;fnv #0004 ADD2 LDA2
+	;ann-w/id #0004 ADD2
+	STA2
+	;fnv #0002 ADD2 LDA2
+	;ann-w/id #0002 ADD2
+	STA2
+	;fnv LDA2
+	;ann-w/id
+	STA2
+	#01
+	JMP2r
+
+( -- : stage the record fields into the rewrite staging — the
+  recfile text lands as one field per line with the blank-line
+  separator, ready for the append. The composer runs after hl-capture,
+  with the kind index parked in ann-w/kind )
+@ann-w-fields ( -- )
+	( the staging pointer resets )
+	;ann-w-stage ;ann-w/buf STA2
+	#0000 ;ann-w/n STA2
+	( the fields write through the ann-w-field helper: the key and
+	  the value both NUL-terminated staging strings )
+	( id: h- + the 16 hex of the 8 id bytes )
+	;s-f-id ann-w-puts
+	( the id = the fnv's four words: one hex-store call per word,
+	  each to its own quadrant of the hex staging, len popped )
+	;ann-w/id LDA2 ;ann-w/hex hex-store POP2
+	;ann-w/id INC2 LDA2 ;ann-w/hex #0004 ADD2 hex-store POP2
+	;ann-w/id #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 hex-store POP2
+	;ann-w/id #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 hex-store POP2
+	;ann-w/hex ann-w-puts
+	ann-w-nl
+	( created: the ISO-8601 stamp builds from the DateTime fields —
+  the year rides as a short, the rest as bytes, each zero-padded )
+	;s-f-created ann-w-puts
+	.DateTime/year DEI2 ;fmt-a dec-store POP
+	;fmt-a ann-w-puts
+	;s-dash ann-w-puts
+	.DateTime/month DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
+	;s-dash ann-w-puts
+	.DateTime/day DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
+	;s-T ann-w-puts
+	.DateTime/hour DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
+	;s-colon ann-w-puts
+	.DateTime/minute DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
+	;s-colon ann-w-puts
+	.DateTime/second DEI ;tmp/p ts-pad2
+	;tmp/p ann-w-puts
+	;s-Z ann-w-puts
+	ann-w-nl
+	( offset: start,length — the selection's off32 pair as decimal )
+	;s-f-offset ann-w-puts
+	( the start: dec-store into the fmt scratch, then copy )
+	;hl/a-lo LDA2 ;fmt-a dec-store POP
+	;fmt-a ann-w-puts
+	;s-comma ann-w-puts
+	( the length: b - a )
+	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
+	;fmt-a dec-store POP
+	;fmt-a ann-w-puts
+	ann-w-nl
+	( prefix: the normalized prefix from norm-p )
+	;s-f-prefix ann-w-puts
+	;norm-p ann-w-puts-n
+	ann-w-nl
+	( anchor: the normalized selection from hl-norm )
+	;s-f-anchor ann-w-puts
+	;hl-norm ann-w-puts-n
+	ann-w-nl
+	( suffix: the normalized suffix — the selection's tail after the
+	  anchor, normalized: 24 bytes past the end, floored at the doc )
+	;s-f-suffix ann-w-puts
+	( the suffix normalizes into norm-buf: the tail after the end —
+	  the window address is docwin + b, floored at the document size )
+	;norm-buf #90 norm-dst
+	( 24 bytes after the end, floored at the document size )
+	;doc/size-lo LDA2 ;hl/b-lo LDA2 SUB2 #0024 LTH2 ?&suf-clamp
+		;docwin ;hl/b-lo LDA2 ADD2
+		#0024
+		!&suf-norm
+	&suf-clamp
+		( the tail reaches the end )
+		;docwin ;hl/b-lo LDA2 ADD2
+		;doc/size-lo LDA2 ;hl/b-lo LDA2 SUB2
+	&suf-norm
+		norm-from
+	;norm-buf ann-w-puts-n
+	ann-w-nl
+	( kind: the token from the table, walked to the ann-w/kind index )
+	;ann-w/buf LDA2 ;ann-w/kind LDA ann-w-kind
+	ann-w-nl
+	( doc_hash: the open file's hash, 16 hex — four words, one
+	  hex-store call per word, each to its own quadrant )
+	;s-f-hash ann-w-puts
+	;doc/hash LDA2 ;ann-w/hex hex-store POP2
+	;doc/hash INC2 LDA2 ;ann-w/hex #0004 ADD2 hex-store POP2
+	;doc/hash #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 hex-store POP2
+	;doc/hash #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 hex-store POP2
+	;ann-w/hex ann-w-puts
+	ann-w-nl
+	( body: empty for a pure highlight record — the composer's body
+	  editing lands with its slice, the field writes empty )
+	;s-f-body ann-w-puts
+	ann-w-nl
+	( the blank line, then the staged length parks: buf - stage —
+	  the SUB2 result rides as a byte under the address )
+	ann-w-nl
+	;ann-w/buf LDA2 ;ann-w-stage SUB2
+	;ann-w/n STA2
+	JMP2r
+
+( s* -- : stage one NUL-terminated string, advancing the pointer )
+@ann-w-puts ( s* -- )
+
+@ts-pad2 ( b^ dst* -- )
+	( the tens: b/10 — the byte parks on the return stack while the
+	  dest re-pushes, then the value rides in under its address )
+	;tmp/p STA2
+	DUP #0a DIV #30 ADD
+	STH
+	;tmp/p LDA2
+	STHr
+	STA
+	( the ones: b - t*10 — the SUB consumes the original byte )
+	DUP #0a DIV #0a MUL SUB #30 ADD
+	STH
+	;tmp/p LDA2 INC2
+	STHr
+	STA
+	JMP2r

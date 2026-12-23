@@ -441,6 +441,8 @@ BRK
 ~src/annotfields.tal
 ~src/annsearch.tal
 ~src/anncapture.tal
+~src/ann-writer.tal
+~src/ann-save.tal
 ~src/resolve.tal
 ~src/plumb.tal
 ~src/doc.tal

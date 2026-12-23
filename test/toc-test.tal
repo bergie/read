@@ -164,6 +164,8 @@ BRK
 ~src/annotfields.tal
 ~src/annsearch.tal
 ~src/anncapture.tal
+~src/ann-writer.tal
+~src/ann-save.tal
 ~src/acts.tal
 ~src/paint.tal
 ~src/prompt.tal

@@ -1,0 +1,141 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( ann-save.tal — the annotation record's save: the staged record
+  appends to the sidecar text, or starts one, reader.md 6 )
+
+	&loop
+		( the pointer lives on the working stack the whole loop: the
+		  DUP2 pairs it with the byte for the LDA, the byte parks on
+		  the return stack while the dest re-pushes, the store pops
+		  the byte back under its address, and the INC2 advances the
+		  pointer that never left )
+		DUP2 LDA
+		DUP #00 EQU ?&done
+		( the byte stays under the address: the addr pushes after —
+		  the STA pops the address from the top, then the value )
+		;ann-w/buf LDA2
+		STA
+		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
+		INC2
+		!&loop
+	&done
+		POP POP2
+	JMP2r
+
+( s* -- : the same stage — the value strings drop their NUL
+	  exactly like the keys do, so the one routine serves both )
+@ann-w-puts-n ( s* -- )
+	ann-w-puts
+	JMP2r
+
+( -- : one newline byte into the staging block )
+@ann-w-nl ( -- )
+	#0a
+	;ann-w/buf LDA2
+	STA
+	;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
+	JMP2r
+
+( buf* idx^ -- : stage the idx-th kind token — the cursor walks
+  the table, skipping idx NULs, then stages the token bytes; the
+  parks ride tmp/c (the remaining count) and tmp/h (the staging dst,
+  parked from the buf arg) )
+@ann-w-kind ( buf* idx^ -- )
+	;tmp/c STA
+	;tmp/h STA2
+	;t-kind ;ann/g STA2
+	&skip
+		;tmp/c LDA #00 EQU ?&stage
+		( the cursor walks past this token: to its NUL, then one )
+		&step
+			;ann/g LDA2 LDA
+			DUP #00 EQU ?&step-done
+			POP
+			;ann/g LDA2 INC2 ;ann/g STA2
+			!&step
+		&step-done
+			POP
+			;ann/g LDA2 INC2 ;ann/g STA2
+			;tmp/c LDA #01 SUB ;tmp/c STA
+			!&skip
+	&stage
+		( the token stages byte by byte to its NUL — the byte parks
+		  on the return stack while the dest re-pushes )
+		&cp
+			;ann/g LDA2 LDA
+			DUP #00 EQU ?&cp-done
+			STH
+			;tmp/h LDA2
+			STHr
+			STA
+			;tmp/h LDA2 INC2 ;tmp/h STA2
+			;ann/g LDA2 INC2 ;ann/g STA2
+			!&cp
+		&cp-done
+			POP
+		( the staging cursor advances past the staged token: the
+		  buf's cell takes the tmp/h position back so the fields
+		  after the kind stage at the right offset )
+		;tmp/h LDA2 ;ann-w/buf STA2
+	JMP2r
+
+( -- : append the staged record to the sidecar and reload — the
+  rewrite reads the existing sidecar into the staging block (or starts
+  a fresh one with the header), appends the composed record, writes
+  the whole text back, and re-runs the parse + resolve so the new
+  span paints without a reopen )
+@ann-w-save ( -- ok^ )
+	( the sidecar path builds into spool-buf: the mirrored user path )
+	;s-ann-dir ;spool-buf #0010 mem-cpy
+	;path-buf ;spool-buf #0010 ADD2 ;path/len LDA2 mem-cpy
+	;s-rec-ext ;spool-buf #0010 ADD2 ;path/len LDA2 ADD2 #0004 mem-cpy
+	( the stage: the existing sidecar text, or a fresh header —
+	  the buffer address pushes once, right before the read call )
+	#0600 .File1/length DEO2
+	;spool-buf .File1/name DEO2
+	;ann-stage .File1/read DEO2
+	.File1/success DEI2
+	( zero bytes ? the fresh header stages )
+	DUP2 #0000 EQU2 ?&fresh
+	( the append cursor = the end of the read text; park it in
+	  ann-w/lo — the mem-cpy clobbers tmp/g, so the save keeps its
+	  own cell — then NUL-terminate the scan position )
+	;ann-stage ADD2 ;ann-w/lo STA2
+	#00 ;ann-w/lo LDA2 STA
+	!&append
+	&fresh
+		POP2
+		( the fresh header: the descriptor, work, author, blank line
+		  — the length rides as the short mem-cpy pops )
+		;s-header ;ann-stage #00 ;s-header-len LDA mem-cpy
+		#00 ;s-header-len LDA
+		;ann-stage ADD2
+		;ann-w/lo STA2
+	&append
+	( the composed record appends at the cursor )
+	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA2 mem-cpy
+	( the cursor advances past the record, then the write total =
+	  the cursor minus the stage )
+	;ann-w/lo LDA2 ;ann-w/n LDA2 ADD2 ;ann-w/lo STA2
+	;ann-w/lo LDA2 ;ann-stage SUB2
+	;ann-w/n STA2
+	;ann-w/n LDA2 .File1/length DEO2
+	;ann-stage .File1/write DEO2
+	.File1/success DEI2
+	#0000 GTH2
+	( the parse and resolve re-run on the fresh staging — the byte
+	  count parks in ann/d, then the table rebuilds from ann-stage )
+	#00 ;ann/n STA
+	#00 ;ann/hd STA
+	;ann-stage ;ann/b STA2
+	;ann-w/n LDA2 ;ann/d STA2
+	#00 ;ann/e STA
+	;annots ;ann/c STA2
+	#00 annot-parse
+	#00 ;ann/ri STA
+	annot-resolve
+	paint-view
+	JMP2r
+
+( -- : the selection end extends through the word it touches — the
+  word runs to the next separator or the document end. Each compare
+  DUPs the byte so the next one still has it; the last compare pops )

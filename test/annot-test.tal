@@ -173,6 +173,8 @@ BRK
 ~src/annsearch.tal
 ~src/resolve.tal
 ~src/anncapture.tal
+~src/ann-writer.tal
+~src/ann-save.tal
 ~src/plumb.tal
 ~src/links.tal
 ~src/pages.tal
