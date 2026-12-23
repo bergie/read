@@ -22,17 +22,10 @@
 @toc-open ( -- )
 	toc-scan-reset
 	toc-run
-	( the context bar: the ROM's hook, HIG 7.8 )
-	;toc-bar LDA2 ORA ?&bar
 	JMP2r
-	&bar
-		;toc-bar LDA2 JSR2
-		JMP2r
 
 ( -- : the walk's runner: the GUI drives it through the frame vector,
   the console front-end walks to the end in one go )
-@toc-bar $2 ( the ROM's context bar hook, 0 = none )
-
 @toc-run ( -- )
 	;front-end LDA #01 EQU ?&done
 	&loop
@@ -46,12 +39,7 @@
 @toc-close ( -- )
 	#00 ;toc/on STA
 	#01 ;page/dirty STA
-	( the context bar: the ROM's hook, HIG 7.8 )
-	;toc-bar LDA2 ORA ?&bar
 	JMP2r
-	&bar
-		;toc-bar LDA2 JSR2
-		JMP2r
 
 ( -- : the walk's state resets for a fresh pass from the doc's top:
   the cursor at byte 0, a plain line, an empty seen count, and the

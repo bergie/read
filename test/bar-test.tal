@@ -1,0 +1,130 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( bar-test.tal — the context bar's category resolution: the view state
+  picks the vocabulary at draw time, so bar-cat's pick is the whole
+  contract. The prompt owns the keyboard over the drawer, the drawer
+  over the reading view, highlight mode colors the reading view. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|c0 @DateTime &year $2 &month $1 &day $1 &hour $1 &minute $1 &second $1 &dotw $1 &doty $2 &pad $4 &iso $10
+
+|0100
+	tap-init
+	#0007 tap-plan
+	( the reading view: nothing active )
+	#00 ;pr/mode STA
+	#00 ;toc/on STA
+	#00 ;hl/on STA
+	bar-cat ;cat-doc EQU2 ;t-doc tap-ok
+	( the drawer settled )
+	#01 ;toc/on STA
+	bar-cat ;cat-toc EQU2 ;t-toc tap-ok
+	( the drawer mid-walk )
+	#02 ;toc/on STA
+	bar-cat ;cat-walk EQU2 ;t-walk tap-ok
+	( highlight mode colors the reading view )
+	#00 ;toc/on STA
+	#01 ;hl/on STA
+	bar-cat ;cat-hl EQU2 ;t-hl tap-ok
+	( the prompt owns the keyboard over everything )
+	#01 ;pr/mode STA
+	#01 ;toc/on STA
+	bar-cat ;cat-prompt EQU2 ;t-prompt tap-ok
+	#01 ;hl/on STA
+	bar-cat ;cat-prompt EQU2 ;t-prompt2 tap-ok
+	( the drawer wins highlight mode when the prompt closes )
+	#00 ;pr/mode STA
+	bar-cat ;cat-toc EQU2 ;t-toc2 tap-ok
+	tap-done
+BRK
+
+@t-doc "reading 20 "view 00
+@t-toc "drawer 20 "settled 00
+@t-walk "drawer 20 "walking 00
+@t-hl "highlight 00
+@t-prompt "prompt 20 "over 20 "drawer 00
+@t-prompt2 "prompt 20 "over 20 "mark 00
+@t-toc2 "drawer 20 "over 20 "mark 00
+
+|1500
+( stub: main.tal owns it; the bar test never calls it )
+@doc-load ( -- ) JMP2r
+~src/util.tal
+~src/plumb.tal
+~src/markdown.tal
+~src/normal.tal
+~src/recfile.tal
+~src/doc.tal
+~src/layout.tal
+~src/inline.tal
+~src/resolve.tal
+~src/links.tal
+~src/annot.tal
+~src/annotfields.tal
+~src/annsearch.tal
+~src/anncapture.tal
+~src/acts.tal
+~src/paint.tal
+~src/prompt.tal
+~src/pages.tal
+~src/toc.tal
+~src/bar.tal
+~src/lib/font.tal
+~vendor/regex/regex.tal
+~vendor/tap/tap.tal
+~src/vars.tal
+
+( the vocabulary, last in the chain -- see main.tal's note )
+
+|8c90
+
+@dict-page "Page 00
+@dict-doc "Doc 00
+@dict-toc "ToC 00
+@dict-go "Go 00
+@dict-search "Search 00
+@dict-back "Back 00
+@dict-quit "Quit 00
+@dict-close "Close 00
+@dict-jump "Jump 00
+@dict-abort "Abort 00
+@dict-accept "Accept 00
+@dict-cancel "Cancel 00
+@dict-save "Save 00
+@dict-clear "Clear 00
+@dict-off "Off 00
+@dict-prompt "Line 00
+@dict-hl "Mark 00
+
+@manifest/dat
+@cat-doc
+	1f =dict-doc
+	00 63 0000 =dict-toc
+	00 67 0000 =dict-go
+	00 2f 0000 =dict-search
+	00 62 0000 =dict-back
+	00 71 0000 =dict-quit
+@cat-toc
+	13 =dict-toc
+	00 1b 0000 =dict-close
+	00 20 0000 =dict-page
+	00 31 0000 =dict-jump
+	00
+@cat-walk
+	0d =dict-toc
+	00 1b 0000 =dict-abort
+	00
+@cat-prompt
+	13 =dict-prompt
+	00 0d 0000 =dict-accept
+	00 1b 0000 =dict-cancel
+	00
+@cat-hl
+	13 =dict-hl
+	00 0d 0000 =dict-save
+	00 1b 0000 =dict-clear
+	00 68 0000 =dict-off
+	00

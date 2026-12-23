@@ -281,8 +281,51 @@
 	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2 INC2
 	dec-store
 	;pc/k STA
-	( the length: the p., the dot, the two numbers, the slash )
-	;pc/i LDA INC INC ;pc/k LDA ADD
+	( the percent: the page ratio ord x 100 / total -- pure 16-bit
+	  math, clamped at 655 pages (655 x 100 = 65535); absent or
+	  oversized totals skip the percent, the page pair still orients )
+	#00 ;pc/j STA
+	;page/total LDA2
+	DUP2 #0000 EQU2 ?&pct-skip
+	DUP2 #028f GTH2 ?&pct-skip
+	;page/ord LDA2 #0064 MUL2 SWP2 DIV2
+	!&pct-store
+	&pct-skip
+	POP2
+	!&pct-len
+		&pct-store
+	( the ratio parks; the append position -- past the total's
+	  digits -- parks too; STA wants the value under the address, so
+	  each write names its address )
+	;pc/ga STA2
+	;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
+	;pc/xx STA2
+	( the separator: space, middle dot, space -- the dot degrades to
+	  a space on the compact atlas cut )
+	#20 ;pc/xx LDA2 STA
+	#b7 ;pc/xx LDA2 INC2 STA
+	#20 ;pc/xx LDA2 INC2 INC2 STA
+	( the digits land at pos+3 -- the value under the destination;
+	  the sign rides over dec-store's terminator, a fresh terminator
+	  after it )
+	;pc/xx LDA2 INC2 INC2 INC2
+	;pc/ga LDA2 SWP2 dec-store
+	;pc/j STA
+	#25 ;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
+	#0003 ADD2 #00 ;pc/j LDA ADD2 STA
+	#00 ;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
+	#0004 ADD2 #00 ;pc/j LDA ADD2 STA
+	&pct-len
+	( the length: p., dot, slash, the numbers, then -- when the
+	  percent exists -- the separator, the digits and the sign. The
+	  old length missed the slash, shifting the alignment a cell )
+	;pc/i LDA INC INC INC ;pc/k LDA ADD
+	;pc/j LDA ?&with-pct
+	!&len-done
+	&with-pct
+	;pc/j LDA ADD
+	#04 ADD
+	&len-done
 	;pc/j STA
 	( the cell x: header cells minus the text minus one )
 	;sys/w LDA2 #0008 DIV2

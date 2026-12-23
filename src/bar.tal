@@ -1,8 +1,11 @@
 ( bar.tal - the context bar: the bottom row shows the active view's
-  verbs, reader.md 5.5 and HIG 7.8. The ROM owns one vocabulary table
-  per context (the reading view, the open drawer) and points the bar
-  at the active one. Each entry renders as its key glyph, a space,
-  then the verb label -- the same letters the user presses. The paint
+  verbs, reader.md 5.5 and HIG 7.8. The active category resolves at
+  draw time from the view state -- the prompt owns the keyboard over
+  the drawer, the drawer (walking or settled) over the reading view,
+  highlight mode colors the reading view -- so no state change needs
+  to call the bar: every state change repaints, and the repaint picks
+  the right verbs. Each entry renders as its key glyph, a space, then
+  the verb label -- the same letters the user presses. The paint
   module draws the bar through the paint-bar hook cell so the suites
   (no vocabulary) still assemble; the ROM wires the hook at boot.
 
@@ -11,18 +14,35 @@
   00. The routine field is reserved for host dispatch (v2); the bar
   itself only renders. )
 
-( the bar's cells live in vars.tal's tail gap, clear of the ring )
-
-@bar-set-cat ( cat* -- )
-	;bar/cat STA2
-	( n = ( length byte - 1 ) / 6 )
-	;bar/cat LDA2 LDA #01 SUB #06 DIV ;bar/n STA
+@bar-cat ( -- cat* )
+	( the prompt owns the keyboard over everything )
+	;pr/mode LDA ?&prompt
+	( the drawer owns the keyboard while it is open )
+	;toc/on LDA #02 EQU ?&walk
+	;toc/on LDA ?&toc
+	( highlight mode rides the reading view's keys )
+	;hl/on LDA ?&hl
+	;cat-doc
+	JMP2r
+	&prompt
+		;cat-prompt
+		JMP2r
+	&walk
+		( mid-walk the drawer answers only Esc )
+		;cat-walk
+		JMP2r
+	&toc
+		;cat-toc
+		JMP2r
+	&hl
+		;cat-hl
 	JMP2r
 
 @bar-draw ( -- )
-	;bar/cat LDA2 ORA ?&go
-	JMP2r
-	&go
+	( the active category, parked; n = ( the length byte - 1 ) / 6 )
+	bar-cat
+	;bar/cat STA2
+	;bar/cat LDA2 LDA #01 SUB #06 DIV ;bar/n STA
 	( the bar's row: the view's bottom cell row )
 	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2 ;bar/y STA2
 	#0001 ;bar/x STA2
