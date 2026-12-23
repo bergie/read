@@ -1,0 +1,23 @@
+# read.rom CI — the reusable Uxn toolbox (VM build, Drifblim verification,
+# metadata validation) plus this repo's own make targets.
+#
+# The ROM build is zero-install POSIX (vendored Drifblim, awk, make):
+# the toolbox only needs to put a Varvara VM (uxncli) on PATH.
+name: read.rom
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: bergie/uxn-ci/.github/workflows/ci.yml@main
+    with:
+      make-targets: "rom check test lint"
+      rom-path: "rom/read.rom"
+      check-metadata: "auto"
+      artifact-name: "read.rom"

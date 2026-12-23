@@ -1,0 +1,21 @@
+# read.rom releases — a Kelvin tag (90K / v90K) publishes a release.
+#
+# The toolbox verifies the tag against the ROM's bundle degree (metadata
+# field 58), rebuilds and byte-checks the ROM through make, and attaches a
+# deterministic ustar bundle plus the bare .rom/.sym to the GitHub release.
+name: read.rom release
+
+on:
+  push:
+    tags: ["v*K", "*K"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: bergie/uxn-ci/.github/workflows/release.yml@main
+    with:
+      make-targets: "rom check test lint"
+      rom-path: "rom/read.rom"
+      bundle-paths: "README.md CHANGELOG.md SPEC_VERSION src scripts rom vendor"
