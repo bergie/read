@@ -53,6 +53,8 @@ BRK
 ( stub: main.tal owns it; the bar test never calls it )
 @doc-load ( -- ) JMP2r
 ~src/util.tal
+~src/util-num.tal
+~src/util-hash.tal
 ~src/plumb.tal
 ~src/markdown.tal
 ~src/normal.tal

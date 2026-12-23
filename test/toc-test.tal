@@ -149,6 +149,8 @@ BRK
 ( include chain: the shared library, then every module, in
   dependency order — the ToC drawer rides the doc model and pages )
 ~src/util.tal
+~src/util-num.tal
+~src/util-hash.tal
 ~src/plumb.tal
 ~src/markdown.tal
 ~src/normal.tal

@@ -1,0 +1,83 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( util-num.tal — number formatting: decimal and hex stores )
+( the decimal/hex scratch lives in vars.tal's register file )
+
+@dec-store ( n* dst* -- len^ )
+	;tmp/a STA2 ( dst )
+	;tmp/b STA2 ( n )
+	#00 ;tmp/c STA ( count )
+	&split
+		;tmp/b LDA2 #0000 EQU2 ?&emit
+		;tmp/b LDA2 #000a DIV2k MUL2 SUB2
+		( the remainder is a short: SWP POP keeps its low byte, or
+		  the STA below leaks the hi byte per digit )
+		SWP POP
+		;dec-scratch ;tmp/c LDA #00 SWP ADD2 STA
+		;tmp/b LDA2 #000a DIV2 ;tmp/b STA2
+		;tmp/c LDA INC ;tmp/c STA
+		!&split
+	&emit
+		;tmp/c LDA #00 EQU ?&zero
+		!&write
+	&zero
+		#30 ;tmp/a LDA2 STA
+		#00 ;tmp/a LDA2 INC2 STA
+		#01
+	JMP2r
+	&write
+		#00 ;tmp/d STA ( index )
+		&loop
+			;tmp/d LDA ;tmp/c LDA EQU ?&end
+			( digit = scratch[count - 1 - index], most significant first )
+			;tmp/c LDA ;tmp/d LDA SUB #01 SUB #00 SWP
+			;dec-scratch ADD2 LDA #30 ADD
+			;tmp/a LDA2 ;tmp/d LDA #00 SWP ADD2 STA
+			;tmp/d LDA INC ;tmp/d STA
+			!&loop
+		&end
+		( the NUL at dst + count )
+		;tmp/a LDA2 ;tmp/c LDA #00 SWP ADD2
+		;tmp/e STA2
+		#00 ;tmp/e LDA2 STA
+		( the length )
+		;tmp/c LDA
+	JMP2r
+
+( n* dst* -- len* : four lowercase hex digits, NUL-terminated.
+  Clobbers tmp/a..d. )
+@hex-store ( n* dst* -- len* )
+	;tmp/a STA2
+	;tmp/d STA2 ( n parked )
+	#00 ;tmp/b STA ( i )
+	&loop
+		( shift = (3 - i) * 4, then x >> shift )
+		#03 ;tmp/b LDA SUB #00 SWP #04 MUL
+		;tmp/c STA2
+		;tmp/d LDA2 ;tmp/c LDA SFT2
+		#000f AND2
+		DUP2 #000a LTH2 ?&d
+		#0057 ADD2 !&st
+		&d
+			#0030 ADD2
+		&st
+		NIP
+		;tmp/a LDA2 ;tmp/b LDA #00 SWP ADD2 STA
+		;tmp/b LDA INC DUP ;tmp/b STA
+		#04 LTH ?&loop
+		#00 ;tmp/a LDA2 #0004 ADD2 STA
+		#0004
+	JMP2r
+
+( -- FNV-1a 64-bit, reader.md 11.3 -- )
+( State: four 16-bit words h0..h3, h0 most significant. The prime
+  0x100000001b3 = 2^40 + 0x1b3, so x*prime = (x<<40 mod 2^64) +
+  x*0x1b3, and x*0x1b3 accumulates x<<b over the set bits {0,1,4,5,7,8}
+  with one shift per bit position. ~400 cycles per byte: whole-file
+  doc hashing is capped at 64 KB (doc.tal); URL and anchor ids are
+  short strings. Scratch blocks live below. )
+
+
+( the fnv and decimal scratch live in vars.tal's register file )
+
+( -- : reset the hash state to the 64-bit offset basis
+  0xcbf29ce484222325, most significant word first )

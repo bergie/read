@@ -164,6 +164,8 @@ BRK
 ~src/doc.tal
 ~src/layout.tal
 ~src/util.tal
+~src/util-num.tal
+~src/util-hash.tal
 ~src/normal.tal
 ~src/recfile.tal
 ~src/annot.tal

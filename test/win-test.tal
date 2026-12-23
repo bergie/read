@@ -177,6 +177,8 @@ BRK
 @rpt-s-mid ": 20 00
 
 ~src/util.tal
+~src/util-num.tal
+~src/util-hash.tal
 ~src/plumb.tal
 ~src/markdown.tal
 ~src/normal.tal
