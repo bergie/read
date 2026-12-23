@@ -20,7 +20,7 @@
 ( -- : open the goto line with its prefix )
 @prompt-open-goto ( -- )
 	#02 ;pr/mode STA
-	;m-goto str-len NIP2 DUP ;pr/base STA ;prompt/n STA
+	;m-goto str-len NIP NIP DUP ;pr/base STA ;prompt/n STA
 	;m-goto ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
 	#01 ;page/dirty STA
 	JMP2r
@@ -29,7 +29,7 @@
 @prompt-open-search ( -- )
 	#01 ;pr/mode STA
 	( the str-len's preserved pointer drains — only the count stays )
-	;m-search str-len NIP2 DUP ;pr/base STA ;prompt/n STA
+	;m-search str-len NIP NIP DUP ;pr/base STA ;prompt/n STA
 	;m-search ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
 	#01 ;page/dirty STA
 	JMP2r

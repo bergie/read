@@ -419,18 +419,6 @@
 		;toc/pi LDA ;toc/n LDA LTH ?&go
 		!&done
 		&go
-		( the x: x0 + the entry's level )
-		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
-		#0002 ADD2 LDA #00 SWP
-		;view/x0 LDA2 ADD2
-		( the y: y0 + 2 + the index — the index widens first )
-		;toc/pi LDA #00 SWP #0002 ADD2
-		;view/y0 LDA2 ADD2
-		( the style: 1, or 0x81 on the page's entry — the eq flag
-		  shifts into the high bit so the inversion actually lands )
-		#01
-		;toc/pi LDA ;toc/inv LDA EQU
-		#07 SFT ORA
 		( the quick-select number: the entries are numbered 1-9 so
 		  pressing the number jumps — the visible numbering is the
 		  key's on-screen affordance, reader.md 5.4. The digit parks

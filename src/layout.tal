@@ -478,6 +478,11 @@
 		;lay/sx LDA #02 EQU ?&s-eat
 		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
 		DUP #20 EQU ?&list-mark
+		( the dash and its look-ahead re-enter through dash-run's own
+		  peek — the dispatch copies drop here, or they ride the loop
+		  forever; the list-mark path keeps both, the marker byte is
+		  what inline-byte buffers )
+		POP2
 		( look ahead for a rule: two more dashes then a space, newline
 		  or end. The scan peeks the main cursor directly and consumes
 		  as it goes; a plain-text run re-dispatches each following
