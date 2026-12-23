@@ -437,14 +437,14 @@
 		;view/y0 LDA2 ADD2
 		;toc/ys STA2
 		( the number: the digit in fmt-a, the same style )
-		;toc/ys LDA2
 		;toc/xs LDA2
+		;toc/ys LDA2
 		;toc/ps LDA
 		;fmt-a
 		paint-str
 		( the text at entry + 3, two cells right of the number column )
-		;toc/ys LDA2
 		;toc/xs LDA2 #0002 ADD2
+		;toc/ys LDA2
 		;toc/ps LDA
 		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		#0003 ADD2
