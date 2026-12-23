@@ -450,6 +450,9 @@ BRK
 ~src/paint.tal
 ~src/prompt.tal
 ~src/toc.tal
+~src/toc-scan.tal
+~src/toc-text.tal
+~src/toc-view.tal
 ~vendor/regex/regex.tal
 ~src/bar.tal
 ~src/lib/font.tal

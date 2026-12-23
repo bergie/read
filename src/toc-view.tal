@@ -1,0 +1,155 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( toc-view.tal — the ToC drawer's painting, inversion scan and key dispatch )
+
+@toc-paint ( -- )
+	paint-clear
+	toc-inv-scan
+	;toc/on LDA #02 EQU ?&scan-row
+	( the settled drawer: the title )
+	;view/x0 LDA2 ;view/y0 LDA2 #80 ;m-toc-title paint-str
+	!&entries
+	&scan-row
+		( the progress rides the title row )
+		;view/x0 LDA2 ;view/y0 LDA2 #80 ;fmt-b paint-str
+	!&done
+	&entries
+	( the entries: the row = 2 + the index, the level indents the x )
+	#00 ;toc/pi STA
+	&ent
+		;toc/pi LDA ;toc/n LDA LTH ?&go
+		!&done
+		&go
+		( the quick-select number: the entries are numbered 1-9 so
+		  pressing the number jumps — the visible numbering is the
+		  key's on-screen affordance, reader.md 5.4. The digit parks
+		  in fmt-a, paint-str renders it, then the heading text shifts
+		  two cells right to make room. )
+		;toc/pi LDA INC #30 ADD ;fmt-a STA
+		#00 ;fmt-a INC2 STA
+		( the x: x0 + the entry's level — the number paints here, the
+		  text shifts two cells right )
+		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
+		#0002 ADD2 LDA #00 SWP
+		;view/x0 LDA2 ADD2
+		;toc/xs STA2
+		( the y: y0 + 2 + the index — the index widens first )
+		;toc/pi LDA #00 SWP #0002 ADD2
+		;view/y0 LDA2 ADD2
+		;toc/ys STA2
+		( the number: the digit in fmt-a, the same style )
+		;toc/xs LDA2
+		;toc/ys LDA2
+		;toc/ps LDA
+		;fmt-a
+		paint-str
+		( the text at entry + 3, two cells right of the number column )
+		;toc/xs LDA2 #0002 ADD2
+		;toc/ys LDA2
+		;toc/ps LDA
+		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
+		#0003 ADD2
+		paint-str
+		;toc/pi LDA INC ;toc/pi STA
+		!&ent
+	&done
+	JMP2r
+
+( -- : the entry holding the page's start byte: the last entry at or
+  before page/cur, when any — the index parks in toc/inv, ff = none )
+@toc-inv-scan ( -- )
+	#ff ;toc/inv STA
+	#00 ;pc/k STA
+	&walk
+		;pc/k LDA ;toc/n LDA LTH ?&cmp
+		JMP2r
+	&cmp
+		( cur < the entry's offset ? the rest starts past the page )
+		;page/cur-lo LDA2 ;page/cur-hi LDA2
+		;pc/k LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
+		INC2 LDA #00 SWP
+		;pc/k LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
+		LDA #00 SWP
+		o32-lt ?&past
+		( the entry sits at or before the page's start: it holds )
+		;pc/k LDA ;toc/inv STA
+		;pc/k LDA INC ;pc/k STA
+		!&walk
+	&past
+	JMP2r
+
+( k^ -- : the drawer's keys: 1-9 jump, Space/b page the drawer,
+  Enter jumps the cursor, Esc closes — and aborts a mid-walk pass )
+@toc-key ( k^ -- )
+	DUP #1b EQU ?&esc
+	;toc/on LDA #02 EQU ?&drop
+	( the settled drawer's keys )
+	DUP #20 EQU ?&next-page
+	DUP #62 EQU ?&prev-page
+	DUP #0d EQU ?&jump
+	( the digits 1-9: the direct jump — only when the entry exists )
+	DUP #30 SUB
+	DUP #01 LTH ?&no-dig
+	DUP #09 GTH ?&no-dig
+	SWP POP
+	#01 SUB
+	DUP ;toc/n LDA LTH ?&dig
+	POP
+	JMP2r
+	&dig
+		;toc/sel STA
+		toc-jump
+		POP
+		JMP2r
+	&no-dig
+		POP2
+		JMP2r
+	&drop
+		( the walk's slice owns the keyboard: only Esc answers )
+		POP
+		JMP2r
+	&esc
+		POP
+		toc-close
+	JMP2r
+	&next-page
+		POP
+		;toc/page LDA INC ;toc/page STA
+		toc-scan-reset
+		toc-run
+	JMP2r
+	&prev-page
+		POP
+		;toc/page LDA DUP #00 EQU ?&done
+		#01 SUB
+		;toc/page STA
+		toc-scan-reset
+		toc-run
+	JMP2r
+	&jump
+		POP
+		toc-jump
+	&done
+	JMP2r
+
+( -- : jump to the cursor's entry: the origin rides the ring first so
+  `b` returns to where the drawer was opened, the seek lands on the
+  heading's page, the drawer closes. Out-of-range cursor: no-op. )
+@toc-jump ( -- )
+	;toc/sel LDA ;toc/n LDA LTH #00 EQU ?&empty
+	( the origin rides the ring before the jump )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	( the entry's offset: the off-hi at +0 (the bits 8-15), the off-lo
+	  at +1 (the bits 0-7); the seek's pair: the slo = the offset's low
+	  word (the off-hi as the short's high byte, the off-lo as its low),
+	  the shi = the offset's high word (0) )
+	;toc/sel LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
+	;tmp/e STA2
+	;tmp/e LDA2 LDA
+	;tmp/e LDA2 INC2 LDA
+	#0000
+	pages-seek
+	toc-close
+	JMP2r
+	&empty
+	JMP2r
+	JMP2r

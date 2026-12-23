@@ -82,6 +82,9 @@ BRK
 ~src/annsearch.tal
 ~src/anncapture.tal
 ~src/toc.tal
+~src/toc-scan.tal
+~src/toc-text.tal
+~src/toc-view.tal
 ~src/acts.tal
 ~src/paint.tal
 ~vendor/regex/regex.tal

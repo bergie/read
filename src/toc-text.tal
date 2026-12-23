@@ -1,0 +1,90 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( toc-text.tal — the ToC walk's entry text stagers and the percent machinery )
+
+@toc-put ( b^ -- )
+	;toc/ep LDA2 #0000 EQU2 ?&none
+	;toc/tx LDA #20 EQU ?&none
+	( mem[ep] = b, then the pointer and the count advance )
+	;toc/ep LDA2 STA
+	;toc/ep LDA2 INC2 ;toc/ep STA2
+	;toc/tx LDA INC ;toc/tx STA
+	JMP2r
+	&none
+		POP
+	JMP2r
+
+( -- : the page's entry count after a walk: seen - page * 9, clamped
+  to 9. A wrapped difference means the page sits past the headings —
+  the count is zero. )
+@toc-n ( -- )
+	;toc/seen LDA2
+	;toc/page LDA #00 SWP #0009 MUL2
+	SUB2
+	DUP2 #8000 GTH2 ?&none
+	DUP2 #0009 GTH2 ?&cap
+	;toc/n STA
+	POP
+	JMP2r
+	&none
+		POP2
+		#00 ;toc/n STA
+		JMP2r
+	&cap
+		POP2
+		#09 ;toc/n STA
+	JMP2r
+
+( -- : the walk's percent: the incremental threshold — the step
+  (size / 100) was derived once at the reset; each threshold the
+  cursor passes raises the percent and advances the threshold )
+@toc-percent ( -- )
+	&again
+		( sc < thresh ? done )
+		;toc/sc-lo LDA2 ;toc/sc-hi LDA2
+		;toc/thr-lo LDA2 ;toc/thr-hi LDA2
+		o32-lt ?&done
+		( sc >= thresh: the percent rises under the cap )
+		;toc/pct LDA #64 LTH #00 EQU ?&done
+		;toc/pct LDA INC ;toc/pct STA
+		( thresh += step, the carry from the low words first )
+		;toc/thr-lo LDA2 ;toc/step-lo LDA2 ADD2
+		DUP2 ;toc/thr-lo LDA2 LTH2 ;tmp/j STA
+		;toc/thr-lo STA2
+		;toc/thr-hi LDA2 ;tmp/j LDA #00 SWP ADD2
+		;toc/step-hi LDA2 ADD2
+		;toc/thr-hi STA2
+		!&again
+	&done
+	( the row: "scanning " the digits "%" in fmt-b )
+	#73 ;fmt-b STA
+	#63 ;fmt-b INC2 STA
+	#61 ;fmt-b INC2 INC2 STA
+	#6e ;fmt-b INC2 INC2 INC2 STA
+	#6e ;fmt-b INC2 INC2 INC2 INC2 STA
+	#69 ;fmt-b INC2 INC2 INC2 INC2 INC2 STA
+	#6e ;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 STA
+	#67 ;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 STA
+	#20 ;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2 STA
+	( the digits: the count pushes first, the destination second —
+	  dec-store pops the destination then the count and hands back
+	  the length byte )
+	;toc/pct LDA #00 SWP
+	;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2
+	dec-store
+	;pc/i STA
+	( the '%' after the digits, then the NUL — the value pushes
+	  first, the computed address on top )
+	#25
+	;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2
+	#00 ;pc/i LDA ADD2
+	STA
+	#00
+	;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2
+	#00 ;pc/i LDA ADD2 INC2
+	STA
+	JMP2r
+
+( -- : paint the drawer over the content region: the shared clear,
+  then the title row — the walk's percent while the pass runs — then
+  the entries indented by level, the entry holding the page's start
+  byte inverted )

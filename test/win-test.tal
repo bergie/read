@@ -196,5 +196,8 @@ BRK
 ~src/pages.tal
 ~vendor/regex/regex.tal
 ~src/toc.tal
+~src/toc-scan.tal
+~src/toc-text.tal
+~src/toc-view.tal
 ~src/lib/font.tal
 ~src/vars.tal
