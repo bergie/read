@@ -42,11 +42,11 @@
 	ADD2
 	JMP2r
 
-( lo* hi* -- : push a page start onto the ring, capped at 512 entries )
+( lo* hi* -- : push a page start onto the ring, capped at 128 entries )
 @ring-push ( lo* hi* -- )
 	;rg/q STA2
 	;rg/p STA2
-	;rg/n LDA2 #0200 LTH2 ?&room
+	;rg/n LDA2 #0080 LTH2 ?&room
 	JMP2r
 	&room
 		;ring ;rg/n LDA2 #0004 MUL2 ADD2

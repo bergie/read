@@ -123,7 +123,7 @@
 		;annots ;ann/c STA2
 		!&clear
 	&count
-		;ann/n LDA #10 LTH ?&room
+		;ann/n LDA #08 LTH ?&room
 		!&clear
 		&room
 			;ann/n LDA INC ;ann/n STA

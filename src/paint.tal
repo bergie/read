@@ -294,6 +294,8 @@
 	JMP2r
 
 ( -- : the indicator row under the content: three softkeys )
+@paint-bar $2 ( the ROM's bottom-bar hook, 0 = none )
+
 @paint-bottom ( -- )
 	( the bottom cell row: y0 + rows )
 	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2
@@ -361,13 +363,26 @@
 		;toc/on LDA ?&toc-paint
 		paint-page
 		paint-header
-		paint-bottom
-		( the open prompt rides over the indicator row )
+		( the bottom row: the ROM's bar hook owns it when present --
+		  the context's verbs, HIG 7.8; the suites have no bar and
+		  keep the static softkeys )
+		;paint-bar LDA2 ORA ?&bar
+			paint-bottom
+			JMP2r
+		&bar
+			;paint-bar LDA2 JSR2
+			JMP2r
+		( the open prompt rides over the bar row )
 		prompt-paint
 		JMP2r
 	&toc-paint
 		toc-paint
+		( the drawer's context: the bar = the drawer's verbs, HIG 7.8 )
+		;paint-bar LDA2 ORA ?&bar2
 		JMP2r
+		&bar2
+			;paint-bar LDA2 JSR2
+			JMP2r
 JMP2r
 
 ( the external-url toast prefix — the §5.8 url.tsv/fetch machinery

@@ -29,7 +29,7 @@ all: rom
 # carries the byte stream at its fixed address.
 src/lib/font.tal: vendor/volvelle-lib/atkinson-mono-8x16.tal scripts/atlas-bytes.awk
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
-	   echo '|e000'; \
+	   echo '|af00'; \
 	   echo '@font-atlas'; \
 	   echo '@FONT-BODY'; \
 	   awk -f scripts/atlas-bytes.awk vendor/volvelle-lib/atkinson-mono-8x16.tal; \

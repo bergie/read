@@ -5,6 +5,7 @@ All notable changes to `read.rom` are recorded here. The format follows
 release yet, so everything lives under Unreleased.
 
 ## [Unreleased]
+- Context verb bar (reader.md 5.5, HIG 7.8): the screen's bottom row now renders the active view's verbs — key glyph then label, the same letters the user presses — so every command is visible, not only reachable. The vocabulary lives in a per-category manifest table (`cat-doc` for the reading view, `cat-toc` for the open drawer) and the bar follows the drawer's state through the `toc-bar` hook; the paint path draws it through the `paint-bar` hook so the suites (no vocabulary) still assemble. To carry the bar's code the static regions re-laid: the ring shrunk to 128 four-byte entries (the cap constant moved with it) and the annotation records trimmed to 8 slots (the slot cap in `annot.tal` moved with it) — the layout now keeps 384 bytes of slack between the code's end and the ring, where bar-draw's tail previously executed straight into the ring's data.
 - Document window fixes (they broke every read past the first 16 KB
   of any document larger than 32 KB): the reopen path's chunk base
   masked only bit 14 (`#4000 AND2`), so offsets at or past `0x8000`

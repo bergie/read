@@ -102,9 +102,25 @@ BRK
 	;view/rows STA
 	( the top cell row of the content: one row down )
 	#0001 ;view/y0 STA2
+	( the context bar: the reading view's verbs first, HIG 7.8 --
+	  the drawer's open/close switch it through toc-bar )
+	;cat-doc bar-set-cat
+	;toc-bar-switch ;toc-bar STA2
+	;bar-draw ;paint-bar STA2
 	JMP2r
 
 ( -- : open the path buffer's document and bring the page state up )
+( -- : the toc's context bar: the bar's category follows the
+  drawer's state -- the drawer's verbs while it's open, the reading
+  verbs after it closes, HIG 7.8 )
+@toc-bar-switch ( -- )
+	;toc/on LDA ?&open
+		;cat-doc bar-set-cat
+		JMP2r
+	&open
+		;cat-toc bar-set-cat
+	JMP2r
+
 @doc-load ( -- )
 	doc-open ?&ok
 		( v1: the console front-end has no painter yet — the toast
@@ -423,6 +439,34 @@ BRK
   dependency order )
 ( include chain: the shared library, then every module, in
   dependency order )
+( -- : the action vocabulary, reader.md 5.5 and HIG 7.8 -- the doc
+  category = the reading view's verbs, the toc category = the drawer's
+  verbs. Each entry = its key glyph then its label; the letters = what
+  the user presses. The bar renders the active category. )
+@dict-page "Page 00
+@dict-doc "Doc 00
+@dict-toc "ToC 00
+@dict-go "Go 00
+@dict-search "Search 00
+@dict-back "Back 00
+@dict-quit "Quit 00
+@dict-close "Close 00
+
+@manifest/dat
+@cat-doc
+	1f =dict-doc
+	00 63 0000 =dict-toc
+	00 67 0000 =dict-go
+	00 2f 0000 =dict-search
+	00 62 0000 =dict-back
+	00 71 0000 =dict-quit
+@cat-toc
+	13 =dict-toc
+	00 1b 0000 =dict-close
+	00 20 0000 =dict-page
+	00 63 0000 =dict-doc
+	00
+
 ~vendor/volvelle-lib/theme.tal
 ~src/markdown.tal
 ~src/util.tal
@@ -444,5 +488,6 @@ BRK
 ~src/prompt.tal
 ~src/toc.tal
 ~vendor/regex/regex.tal
+~src/bar.tal
 ~src/lib/font.tal
 ~src/vars.tal
