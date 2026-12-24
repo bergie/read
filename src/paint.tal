@@ -216,17 +216,17 @@
 
 ( -- : clear the content region, then run the layout with painting )
 @paint-page ( -- )
-	paint-clear
+	;paint-clear JSR2
 	( the run paints through the layout painter — the hitbox table
-	  and the target arena belong to this page's pass alone )
-	link-reset
+	  and the target arena belong to this ;page JSR2's pass alone )
+	;link-reset JSR2
 	;paint-cell ;lay/paint STA2
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 layout-run
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;layout-run JSR2
 	( the run's end is the next page's start )
 	SWP2 ;page/next-lo STA2
 	;page/next-hi STA2
 	( the gutter glyphs ride the resolved spans — 11.5 )
-	paint-gutter
+	;paint-gutter JSR2
 	JMP2r
 
 ( -- : the header band — a toast over the title, indicator at the
@@ -250,17 +250,17 @@
 	&band-done
 	( the toast rides over the title when set )
 	;toast/n LDA #00 EQU ?&title
-		#0001 #0000 #80 ;toast-buf paint-str
+		#0001 #0000 #80 ;toast-buf ;paint-str JSR2
 		!&with-indicator
 	&title
-		paint-title
+		;paint-title JSR2
 		;title/len LDA #00 EQU ?&app-name
-		#0001 #0000 #80 ;title-buf paint-str
+		#0001 #0000 #80 ;title-buf ;paint-str JSR2
 		!&with-indicator
 		&app-name
-			#0001 #0000 #80 ;app-name paint-str
+			#0001 #0000 #80 ;app-name ;paint-str JSR2
 	&with-indicator
-		paint-indicator
+		;paint-indicator JSR2
 	JMP2r
 
 ( -- : build p.N/M in fmt-b, paint it right-aligned in the band )
@@ -269,7 +269,7 @@
 	#2e ;fmt-b INC2 STA
 	;page/ord LDA2
 	;fmt-b INC2 INC2
-	dec-store
+	;dec-store JSR2
 	;pc/i STA
 	( the slash )
 	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2
@@ -279,11 +279,11 @@
 	STA
 	;page/total LDA2
 	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2 INC2
-	dec-store
+	;dec-store JSR2
 	;pc/k STA
 	( the percent: the page ratio ord x 100 / total -- pure 16-bit
 	  math, clamped at 655 pages (655 x 100 = 65535); absent or
-	  oversized totals skip the percent, the page pair still orients )
+	  oversized totals skip the percent, the ;page JSR2 pair still orients )
 	#00 ;pc/j STA
 	;page/total LDA2
 	DUP2 #0000 EQU2 ?&pct-skip
@@ -306,10 +306,10 @@
 	#b7 ;pc/xx LDA2 INC2 STA
 	#20 ;pc/xx LDA2 INC2 INC2 STA
 	( the digits land at pos+3 -- the value under the destination;
-	  the sign rides over dec-store's terminator, a fresh terminator
+	  the sign rides over ;dec-store JSR2's terminator, a fresh terminator
 	  after it )
 	;pc/xx LDA2 INC2 INC2 INC2
-	;pc/ga LDA2 SWP2 dec-store
+	;pc/ga LDA2 SWP2 ;dec-store JSR2
 	;pc/j STA
 	#25 ;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
 	#0003 ADD2 #00 ;pc/j LDA ADD2 STA
@@ -333,7 +333,7 @@
 	#0000
 	#80
 	;fmt-b
-	paint-str
+	;paint-str JSR2
 	JMP2r
 
 ( -- : the indicator row under the content: three softkeys )
@@ -348,36 +348,36 @@
 	;pc/y LDA2
 	#00
 	;sk-links
-	paint-str
+	;paint-str JSR2
 	( info near the middle )
 	;view/cols LDA2 #0002 DIV2 #0001 SUB2
 	;pc/y LDA2
 	#00
 	;sk-info
-	paint-str
+	;paint-str JSR2
 	( quit at the right )
 	;view/cols LDA2 #0004 SUB2
 	;pc/y LDA2
 	#00
 	;sk-quit
-	paint-str
+	;paint-str JSR2
 	JMP2r
 
 @sk-links "Links 00
 @sk-info "Info 00
 @sk-quit "Quit 00
 @app-name "Read 00
-@empty-msg "Open 20 "a 20 "document 3a 20 "read.rom 20 "path 00
+@empty-msg "Open 20 "a 20 "document 3a 20 "read.rom 20 ";path JSR2 00
 
 ( -- : the empty state — no document open yet )
 @paint-empty ( -- )
-	paint-header
+	;paint-header JSR2
 	( the hint, a few rows in )
 	#0003
 	;view/rows LDA #00 SWP #0002 DIV2 INC2
 	#00
 	;empty-msg
-	paint-str
+	;paint-str JSR2
 	JMP2r
 
 ( str* len^ -- : stage a toast and mark the view dirty )
@@ -387,7 +387,7 @@
 	( the copy: src, dst, len )
 	;toast-buf
 	#00 ;pc/i LDA
-	mem-cpy
+	;mem-cpy JSR2
 	( NUL terminate, count, mark dirty )
 	;toast-buf #00 ;pc/i LDA ADD2
 	;pc/xx STA2
@@ -399,27 +399,27 @@
 ( -- : the master repaint )
 @paint-view ( -- )
 	;doc/open LDA ?&doc
-		paint-empty
+		;paint-empty JSR2
 		JMP2r
 	&doc
 		( the open drawer rides over the view, reader.md 5.4 )
 		;toc/on LDA ?&toc-paint
-		paint-page
-		paint-header
+		;paint-page JSR2
+		;paint-header JSR2
 		( the bottom row: the ROM's bar hook owns it when present --
 		  the context's verbs, HIG 7.8; the suites have no bar and
 		  keep the static softkeys )
 		;paint-bar LDA2 ORA ?&bar
-			paint-bottom
+			;paint-bottom JSR2
 			JMP2r
 		&bar
 			;paint-bar LDA2 JSR2
 			JMP2r
 		( the open prompt rides over the bar row )
-		prompt-paint
+		;prompt-paint JSR2
 		JMP2r
 	&toc-paint
-		toc-paint
+		;toc-paint JSR2
 		( the drawer's context: the bar = the drawer's verbs, HIG 7.8 )
 		;paint-bar LDA2 ORA ?&bar2
 		JMP2r

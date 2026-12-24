@@ -8,16 +8,16 @@
 		#0001 SUB2
 		( the byte at the cursor: past the end acts as the last line
 		  end and settles the pass )
-		;toc/sc-lo LDA2 ;toc/sc-hi LDA2 doc-peek
+		;toc/sc-lo LDA2 ;toc/sc-hi LDA2 ;doc-peek JSR2
 		DUP #00 EQU ?&fin
-		toc-byte
+		;toc-byte JSR2
 		( the cursor advances one byte per dispatch )
-		;toc/sc-lo LDA2 ;toc/sc-hi LDA2 #0001 o32-add
+		;toc/sc-lo LDA2 ;toc/sc-hi LDA2 #0001 ;o32-add JSR2
 		;toc/sc-hi STA2 ;toc/sc-lo STA2
 		!&budget
 	&spent
 		POP2
-		toc-percent
+		;toc-percent JSR2
 		#01 ;page/dirty STA
 		#00
 	JMP2r
@@ -25,8 +25,8 @@
 		POP2
 		( the walk's end closes the pending line — a trailing heading's
 		  NUL lands before the pass settles )
-		toc-eol
-		toc-n
+		;toc-eol JSR2
+		;toc-n JSR2
 		;toc/n LDA #00 EQU ?&back
 		( the cursor clamps to the page's entry count )
 		;toc/sel LDA ;toc/n LDA LTH ?&ok
@@ -42,7 +42,7 @@
 			;toc/page LDA DUP #00 EQU ?&back-zero
 			#01 SUB
 			;toc/page STA
-			toc-scan-reset
+			;toc-scan-reset JSR2
 			( the reset leaves the walk running: the caller's loop —
 			  the sync runner or the frame vector — continues it )
 			#00
@@ -62,7 +62,7 @@
 	DUP #01 EQU ?&run
 	POP
 	( the heading's text streams: the byte feeds the writer )
-	toc-put
+	;toc-put JSR2
 	JMP2r
 	&plain
 		POP
@@ -94,7 +94,7 @@
 			JMP2r
 	&detect
 		POP
-		toc-detect
+		;toc-detect JSR2
 		#02 ;toc/ln STA
 		JMP2r
 	&eol
@@ -103,7 +103,7 @@
 		;toc/ln LDA
 		DUP #01 EQU ?&run-eol
 		POP
-		toc-eol
+		;toc-eol JSR2
 		POP
 		JMP2r
 		&run-eol
@@ -112,9 +112,9 @@
 			DUP #00 EQU ?&plain-eol
 			#04 GTH ?&plain-eol
 			( the run 1-4 ends the line: an empty heading publishes )
-			toc-detect
+			;toc-detect JSR2
 			&plain-eol
-				toc-eol
+				;toc-eol JSR2
 				POP POP
 				JMP2r
 	JMP2r
@@ -130,7 +130,7 @@
 		#00 ;toc/ln STA
 		#00 ;toc/lvl STA
 		#00 ;toc/tx STA
-		;toc/sc-lo LDA2 ;toc/sc-hi LDA2 #0001 o32-add
+		;toc/sc-lo LDA2 ;toc/sc-hi LDA2 #0001 ;o32-add JSR2
 		;toc/ls-hi STA2 ;toc/ls-lo STA2
 	JMP2r
 

@@ -2,9 +2,9 @@
 ( main.tal — read: the paginated reader ROM. Boot: metadata, theme,
   the front-end probe (a zero-width Screen host runs the console),
   geometry, vectors and the first paint. Console arguments carry the
-  document path; stdin streams land in a later slice. Input routing
+  document ;path JSR2; stdin streams land in a later slice. Input routing
   in acts.tal, page movement in pages.tal, the document model in
-  doc.tal, the block scanner in layout.tal + inline.tal, link
+  ;doc JSR2.tal, the block scanner in layout.tal + inline.tal, link
   hitboxes in links.tal, painting in paint.tal. )
 
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
@@ -28,16 +28,16 @@
 	#00 ;arg-ct STA
 	#00 ;open-flags STA
 	#00 ;ds/n STA
-	;plumb-def ;plumb-ret #0009 mem-cpy
+	;plumb-def ;plumb-ret #0009 ;mem-cpy JSR2
 	( the host's open request consumes at reset — reader.md §10 )
-	open-consume
+	;open-consume JSR2
 	( the front-end: a host without a Screen device reports width zero )
 	.Screen/width DEI2 #0000 EQU2 ?&con-mode
 	( the screen front-end )
 	#01 ;front-end STA
 	.Screen/width DEI2 ;sys/w STA2
 	.Screen/height DEI2 ;sys/h STA2
-	view-setup
+	;view-setup JSR2
 	( sprite auto 0x15: one 8x16 glyph per DEO )
 	#15 .Screen/auto DEO
 	;on-screen .Screen/vector DEO2
@@ -45,20 +45,20 @@
 	;on-mouse .Mouse/vector DEO2
 	;on-console .Console/vector DEO2
 	( an open file's path loads now — on wake there are no argument
-	  events; the cursor and page flags ride open-apply )
+	  events; the cursor and ;page JSR2 flags ride ;open-apply JSR2 )
 	;doc/open LDA #00 EQU ?&open-load
 	!&reset-done
 	&open-load
 		;path/len LDA2 #0000 GTH2 ?&open-go
 		!&reset-done
 		&open-go
-			doc-load
-			open-apply
+			;doc-load JSR2
+			;open-apply JSR2
 	&reset-done
 	( the first paint shows the empty reader; the path arrives later
 	  as console argument events )
 	#01 ;page/dirty STA
-	paint-view
+	;paint-view JSR2
 BRK
 	&con-mode
 		#02 ;front-end STA
@@ -103,16 +103,16 @@ BRK
 	( the top cell row of the content: one row down )
 	#0001 ;view/y0 STA2
 	( the context bar: the category resolves at draw time from the
-	  view state, HIG 7.8 -- every state change repaints )
+	  ;view JSR2 state, HIG 7.8 -- every state change repaints )
 	;bar-draw ;paint-bar STA2
 	JMP2r
 
 ( -- : open the path buffer's document and bring the page state up )
 @doc-load ( -- )
-	doc-open ?&ok
+	;doc-open JSR2 ?&ok
 		( v1: the console front-end has no painter yet — the toast
 		  marks the failure either way )
-		;m-cannot str-len toast-show
+		;m-cannot ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&ok
 		( the page state starts at the top )
@@ -123,18 +123,18 @@ BRK
 		#0000 ;page/next-lo STA2
 		#0000 ;page/next-hi STA2
 		#0000 ;rg/n STA2
-		page-count
+		;page-count JSR2
 		;page/total STA2
 		( repaint )
 		;front-end LDA #01 EQU ?&gui
 		JMP2r
 		&gui
-			paint-view
+			;paint-view JSR2
 	JMP2r
 
 ( -- : the console vector. Type 2 carries argument bytes into the
-  staging buffer; types 3 and 4 commit an argument (0: the path,
-  1: a +cursor or pPage view request); type 4 ends the arguments and
+  staging buffer; types 3 and 4 commit an argument (0: the ;path JSR2,
+  1: a +cursor or pPage ;view JSR2 request); type 4 ends the arguments and
   opens the document. Type 1 is stdin, ignored for now. )
 @on-console ( -> )
 	.Console/type DEI
@@ -159,21 +159,21 @@ BRK
 		JMP2r
 	&commit
 		POP
-		arg-commit
+		;arg-commit JSR2
 		JMP2r
 	&end
 		POP
-		arg-commit
+		;arg-commit JSR2
 		( one load per run: the loaded bit is doc/open )
 		;doc/open LDA #00 EQU ?&load
 		JMP2r
 		&load
-			doc-load
-			open-apply
+			;doc-load JSR2
+			;open-apply JSR2
 	JMP2r
 
 ( -- : commit one staged argument. Argument 0 is the document path,
-  argument 1 a +cursor or pPage view request; later ones drop. )
+  argument 1 a +cursor or pPage ;view JSR2 request; later ones drop. )
 @arg-commit ( -- )
 	;arg-n INC LDA #00 EQU ?&done
 	;arg-ct LDA #00 EQU ?&path
@@ -182,7 +182,7 @@ BRK
 	!&reset
 	&path
 		( the stage becomes the path; the open file's path loses )
-		;arg-stage ;path-buf ;arg-n INC LDA #00 SWP mem-cpy
+		;arg-stage ;path-buf ;arg-n INC LDA #00 SWP ;mem-cpy JSR2
 		;arg-n INC LDA #00 SWP ;path/len STA2
 		!&reset
 	&view
@@ -192,13 +192,13 @@ BRK
 		;arg-stage LDA #70 EQU ?&page
 		!&reset
 		&cursor
-			;arg-stage INC2 ;arg-n INC LDA #00 SWP #0001 SUB2 dec-parse
+			;arg-stage INC2 ;arg-n INC LDA #00 SWP #0001 SUB2 ;dec-parse JSR2
 			;open-cur-lo STA2
 			#0000 ;open-cur-hi STA2
 			;open-flags LDA #02 ORA ;open-flags STA
 			!&reset
 		&page
-			;arg-stage INC2 ;arg-n INC LDA #00 SWP #0001 SUB2 dec-parse
+			;arg-stage INC2 ;arg-n INC LDA #00 SWP #0001 SUB2 ;dec-parse JSR2
 			;open-page STA2
 			;open-flags LDA #04 ORA ;open-flags STA
 		&reset
@@ -208,17 +208,17 @@ BRK
 	JMP2r
 
 ( -- : apply the deep-link view request — the cursor seek wins over
-  the page jump; both ride the lazy forward pagination )
+  the ;page JSR2 jump; both ride the lazy forward pagination )
 @open-apply ( -- )
 	;open-flags LDA #02 AND ?&seek
 	;open-flags LDA #04 AND ?&goto
 	JMP2r
 	&seek
 		;open-cur-lo LDA2 ;open-cur-hi LDA2
-		pages-seek
+		;pages-seek JSR2
 		JMP2r
 	&goto
-		;open-page LDA2 NIP pages-goto
+		;open-page LDA2 NIP ;pages-goto JSR2
 	JMP2r
 
 ( -- : consume the host-written open file at reset (reader.md §10):
@@ -231,7 +231,7 @@ BRK
 	DUP2 #0000 EQU2 ?&done
 	( the stage is NUL-terminated for the parser )
 	#00 ;io-stage ADD2 STA
-	open-parse
+	;open-parse JSR2
 	( consumed: the file goes away )
 	.File1/delete DEO
 	&done
@@ -240,7 +240,7 @@ BRK
 	;plumb-ret LDA #00 EQU ?&def
 	JMP2r
 	&def
-		;plumb-def ;plumb-ret #0009 mem-cpy
+		;plumb-def ;plumb-ret #0009 ;mem-cpy JSR2
 	JMP2r
 
 ( -- : parse the staged open request: key:value lines, the host's
@@ -266,11 +266,11 @@ BRK
 		( copy the key NUL-terminated into open-key, capped at 15 )
 		;tmp/e LDA2 ;tmp/f LDA2 SUB2 ;tmp/g STA2
 		;tmp/g LDA2 #0f GTH ?&k-long
-		;tmp/f LDA2 ;open-key ;tmp/g LDA2 mem-cpy
+		;tmp/f LDA2 ;open-key ;tmp/g LDA2 ;mem-cpy JSR2
 		#00 ;open-key ;tmp/g LDA2 ADD2 STA
 		!&k-done
 		&k-long
-			;tmp/f LDA2 ;open-key #000f mem-cpy
+			;tmp/f LDA2 ;open-key #000f ;mem-cpy JSR2
 			#00 ;open-key #000f ADD2 STA
 		&k-done
 		( the value: skip the colon and one optional space )
@@ -296,34 +296,34 @@ BRK
 		( value = [tmp/f, tmp/h), length in tmp/g )
 		;tmp/h LDA2 ;tmp/f LDA2 SUB2 ;tmp/g STA2
 		( dispatch )
-		;open-key ;s-path str-eq ?&k-path
-		;open-key ;s-cursor str-eq ?&k-cursor
-		;open-key ;s-page str-eq ?&k-page
-		;open-key ;s-return str-eq ?&k-return
+		;open-key ;s-path ;str-eq JSR2 ?&k-path
+		;open-key ;s-cursor ;str-eq JSR2 ?&k-cursor
+		;open-key ;s-page ;str-eq JSR2 ?&k-page
+		;open-key ;s-return ;str-eq JSR2 ?&k-return
 		!&next
 		&k-path
-			;tmp/f LDA2 ;path-buf ;tmp/g LDA2 mem-cpy
+			;tmp/f LDA2 ;path-buf ;tmp/g LDA2 ;mem-cpy JSR2
 			;tmp/g LDA2 ;path/len STA2
 			!&next
 		&k-cursor
-			;tmp/f LDA2 ;tmp/g LDA2 dec-parse
+			;tmp/f LDA2 ;tmp/g LDA2 ;dec-parse JSR2
 			;open-cur-lo STA2
 			#0000 ;open-cur-hi STA2
 			;open-flags LDA #02 ORA ;open-flags STA
 			!&next
 		&k-page
-			;tmp/f LDA2 ;tmp/g LDA2 dec-parse
+			;tmp/f LDA2 ;tmp/g LDA2 ;dec-parse JSR2
 			;open-page STA2
 			;open-flags LDA #04 ORA ;open-flags STA
 			!&next
 		&k-return
 			( the slug caps at nine bytes, NUL-terminated )
 			;tmp/g LDA2 #09 GTH ?&r-long
-			;tmp/f LDA2 ;plumb-ret ;tmp/g LDA2 mem-cpy
+			;tmp/f LDA2 ;plumb-ret ;tmp/g LDA2 ;mem-cpy JSR2
 			#00 ;plumb-ret ;tmp/g LDA2 ADD2 STA
 			!&next
 			&r-long
-				;tmp/f LDA2 ;plumb-ret #0009 mem-cpy
+				;tmp/f LDA2 ;plumb-ret #0009 ;mem-cpy JSR2
 				#00 ;plumb-ret #0009 ADD2 STA
 		&next
 		( the next line: past the value's line end )
@@ -333,9 +333,9 @@ BRK
 	&done
 	JMP2r
 
-@s-path "path 00
+@s-path ";path JSR2 00
 @s-cursor "cursor 00
-@s-page "page 00
+@s-page ";page JSR2 00
 @s-return "return 00
 @open-name "open 00
 @plumb-def "launcher 00
@@ -346,12 +346,12 @@ BRK
 	;toc/on LDA #02 EQU ?&scan
 	!&repaint
 	&scan
-		toc-scan-frames
+		;toc-scan-frames JSR2
 		POP
 	&repaint
 	;page/dirty LDA #00 EQU ?&quiet
 	#00 ;page/dirty STA
-	paint-view
+	;paint-view JSR2
 	&quiet
 BRK
 
@@ -361,22 +361,22 @@ BRK
 	DUP #00 NEQ ?&key
 	POP
 	.Controller/button DEI
-	acts-button
+	;acts-button JSR2
 	!&paint
 	&key
 		( the open prompt owns the keyboard: the line editor runs and
 		  nothing else sees the key, reader.md 5.4 )
 		;pr/mode LDA #00 EQU ?&plain
-			prompt-key
+			;prompt-key JSR2
 			!&paint
 		&plain
 		( the open drawer owns the keyboard: the drawer's keys run and
 		  nothing else sees the key, reader.md 5.4 )
 		;toc/on LDA ?&toc-key
-			acts-key
+			;acts-key JSR2
 			!&paint
 		&toc-key
-			toc-key
+			;toc-key JSR2
 			!&paint
 	&paint
 		( the console front-end has no frame vector: it repaints
@@ -385,7 +385,7 @@ BRK
 BRK
 	&sync
 		#00 ;page/dirty STA
-		paint-view
+		;paint-view JSR2
 BRK
 
 ( -- : the mouse vector: a click over a hitbox activates its link )
@@ -394,9 +394,9 @@ BRK
 	#01 NEQ ?&done
 	.Mouse/x DEI2
 	.Mouse/y DEI2
-	link-hit-find
+	;link-hit-find JSR2
 	DUP #ff EQU ?&miss
-	link-activate
+	;link-activate JSR2
 	!&done
 	&miss
 		POP
@@ -427,7 +427,7 @@ BRK
 ( include chain: the shared library, then every module, in
   dependency order )
 ( -- : the action vocabulary, reader.md 5.5 and HIG 7.8 -- the doc
-  category = the reading view's verbs, the toc category = the drawer's
+  category = the reading ;view JSR2's verbs, the toc category = the drawer's
   verbs. Each entry = its key glyph then its label; the letters = what
   the user presses. The bar renders the active category. )
 ~vendor/volvelle-lib/theme.tal

@@ -14,7 +14,7 @@
 	JMP2r
 
 ( -- : the page's entry count after a walk: seen - page * 9, clamped
-  to 9. A wrapped difference means the page sits past the headings —
+  to 9. A wrapped difference means the ;page JSR2 sits past the headings —
   the count is zero. )
 @toc-n ( -- )
 	;toc/seen LDA2
@@ -42,7 +42,7 @@
 		( sc < thresh ? done )
 		;toc/sc-lo LDA2 ;toc/sc-hi LDA2
 		;toc/thr-lo LDA2 ;toc/thr-hi LDA2
-		o32-lt ?&done
+		;o32-lt JSR2 ?&done
 		( sc >= thresh: the percent rises under the cap )
 		;toc/pct LDA #64 LTH #00 EQU ?&done
 		;toc/pct LDA INC ;toc/pct STA
@@ -66,11 +66,11 @@
 	#67 ;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 STA
 	#20 ;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2 STA
 	( the digits: the count pushes first, the destination second —
-	  dec-store pops the destination then the count and hands back
+	  ;dec-store JSR2 pops the destination then the count and hands back
 	  the length byte )
 	;toc/pct LDA #00 SWP
 	;fmt-b INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2 INC2
-	dec-store
+	;dec-store JSR2
 	;pc/i STA
 	( the '%' after the digits, then the NUL — the value pushes
 	  first, the computed address on top )
@@ -86,5 +86,5 @@
 
 ( -- : paint the drawer over the content region: the shared clear,
   then the title row — the walk's percent while the pass runs — then
-  the entries indented by level, the entry holding the page's start
+  the entries indented by level, the entry holding the ;page JSR2's start
   byte inverted )

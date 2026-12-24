@@ -1,14 +1,14 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( layout.tal — the block scanner: Markdown-aware pagination over the
-  document window. layout-run lays one page from a byte offset and
-  returns the offset where the next page begins — the viewport-fill
-  check happens at every visual row and every word-wrap, so a page
+  document window. layout-run lays one ;page JSR2 from a byte offset and
+  returns the offset where the next ;page JSR2 begins — the viewport-fill
+  check happens at every visual row and every word-wrap, so a ;page JSR2
   never splits a line or a word. Block contexts are headings, quotes,
   fences, list markers, tables-as-verbatim and rules; inline markup
   lives in inline.tal. The cell painter is a function pointer so the
-  screen, the console and the page counter all share this scanner.
-  Scratch: lay/l1..l2 (lookahead) and span/a..e2 must not be held
-  across a doc or span call. )
+  screen, the console and the ;page JSR2 counter all share this scanner.
+  Scratch: ;lay/l1 JSR2..l2 (lookahead) and span/a..e2 must not be held
+  across a ;doc JSR2 or span call. )
 
 
 ( the lay scratch, the word buffers and the span registers live in
@@ -51,13 +51,13 @@
 @lay-url-look ( -- f^ )
 	;lay/plo LDA2 ;lay/l1 STA2
 	;lay/phi LDA2 ;lay/l2 STA2
-	#74 lay-peek-at #00 EQU ?&no
-	lay-tstep
-	#74 lay-peek-at #00 EQU ?&no
-	lay-tstep
-	#70 lay-peek-at #00 EQU ?&no
-	lay-tstep
-	#3a lay-peek-at #00 EQU ?&no
+	#74 ;lay-peek-at JSR2 #00 EQU ?&no
+	;lay-tstep JSR2
+	#74 ;lay-peek-at JSR2 #00 EQU ?&no
+	;lay-tstep JSR2
+	#70 ;lay-peek-at JSR2 #00 EQU ?&no
+	;lay-tstep JSR2
+	#3a ;lay-peek-at JSR2 #00 EQU ?&no
 	#01
 	JMP2r
 	&no
@@ -66,7 +66,7 @@
 
 ( c^ -- f^ : does the lookahead byte equal c ? )
 @lay-peek-at ( c^ -- f^ )
-	;lay/l1 LDA2 ;lay/l2 LDA2 doc-peek
+	;lay/l1 LDA2 ;lay/l2 LDA2 ;doc-peek JSR2
 	EQU
 	JMP2r
 
@@ -77,19 +77,19 @@
 	;lay/rs STA
 	#00 ;lay/dn STA
 	&r-next
-		;lay/rs LDA lay-peek-at ?&r-count
+		;lay/rs LDA ;lay-peek-at JSR2 ?&r-count
 		( the run ended: a space, newline or end decides )
-		#20 lay-peek-at ?&r-space
-		#0a lay-peek-at ?&r-done
-		#00 lay-peek-at ?&r-done
+		#20 ;lay-peek-at JSR2 ?&r-space
+		#0a ;lay-peek-at JSR2 ?&r-done
+		#00 ;lay-peek-at JSR2 ?&r-done
 		#00
 		JMP2r
 	&r-count
 		;lay/dn LDA INC ;lay/dn STA
-		lay-tstep
+		;lay-tstep JSR2
 		!&r-next
 	&r-space
-		lay-tstep
+		;lay-tstep JSR2
 		!&r-next
 	&r-done
 		;lay/dn LDA ?&r-yes
@@ -107,20 +107,20 @@
 	;lay/plo LDA2 ;lay/l1 STA2
 	;lay/phi LDA2 ;lay/l2 STA2
 	&s-tail
-		#0a lay-peek-at ?&s-lead
-		#00 lay-peek-at ?&s-none
-		lay-tstep
+		#0a ;lay-peek-at JSR2 ?&s-lead
+		#00 ;lay-peek-at JSR2 ?&s-none
+		;lay-tstep JSR2
 		!&s-tail
 	&s-lead
 		( step past the newline and park the line-2 start )
-		lay-tstep
+		;lay-tstep JSR2
 		;lay/l1 LDA2 ;lay/s1 STA2
 		;lay/l2 LDA2 ;lay/s2 STA2
-		#3d lay-run ?&s-h1
+		#3d ;lay-run JSR2 ?&s-h1
 		( restore the line-2 start for the dash candidate )
 		;lay/s1 LDA2 ;lay/l1 STA2
 		;lay/s2 LDA2 ;lay/l2 STA2
-		#2d lay-run ?&s-h2
+		#2d ;lay-run JSR2 ?&s-h2
 		!&s-none
 	&s-h1
 		#01
@@ -141,7 +141,7 @@
 	;lay/paint LDA2 #0000 EQU2 ?&count
 	( the annotation spans: a cell inside one paints underlined, and
 	  the span's first line marks the gutter row — 11.5/11.7 )
-	;lay/clo LDA2 ;lay/chi LDA2 span-hit
+	;lay/clo LDA2 ;lay/chi LDA2 ;span-hit JSR2
 	#00 EQU ?&paint
 	( the matched span: the style bit, the author layer, the row mark )
 	;lay/buf-st LDA #20 ORA ;lay/buf-st STA
@@ -210,7 +210,7 @@
 
 ( slo shi elo ehi -- : mark a span of cells for inversion. Twelve
   bytes per entry: start lo/hi, end lo/hi, then the annotation spare
-  bytes (+8 the record link, +9 the gutter row) that annot-span fills
+  bytes (+8 the record link, +9 the gutter row) that ;annot-span JSR2 fills
   and the lay-cell/paint-gutter pass reads )
 @span-add ( slo shi elo ehi -- )
 	;span/e2 STA2
@@ -248,14 +248,14 @@
 			;span/p LDA2 ;span/q LDA2
 			;span/a LDA2 LDA2
 			;span/a LDA2 #0002 ADD2 LDA2
-			o32-lt #00 EQU ?&maybe
+			;o32-lt JSR2 #00 EQU ?&maybe
 			!&next
 			&maybe
 				( pos < end ? )
 				;span/p LDA2 ;span/q LDA2
 				;span/a LDA2 #0004 ADD2 LDA2
 				;span/a LDA2 #0006 ADD2 LDA2
-				o32-lt ?&hit
+				;o32-lt JSR2 ?&hit
 				!&next
 			&hit
 				#01
@@ -276,14 +276,14 @@
 	#00 ;lay/fence STA
 	#00 ;lay/sx STA
 	#00 ;lay/style STA
-	inline-reset
+	;inline-reset JSR2
 	&loop
 		;lay/stop LDA #00 EQU ?&go
 		!&end
 		&go
-			;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+			;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 			DUP #00 EQU ?&eof
-			lay-step
+			;lay-step JSR2
 			DUP #0a EQU ?&newline
 			DUP #20 EQU ?&space
 			DUP #09 EQU ?&space
@@ -314,12 +314,12 @@
 			( a pending underline: consume this line silently, no row )
 			;lay/sx LDA ?&s-eat
 			( otherwise look for the underline that follows this line )
-			lay-setext-look DUP ;lay/sx STA
+			;lay-setext-look JSR2 DUP ;lay/sx STA
 			#00 EQU ?&c-run
 			#10 ;lay/style STA
 			!&c-run
 		&c-run
-			inline-byte
+			;inline-byte JSR2
 			#00 ;lay/bol STA
 			#00 ;lay/lastblank STA
 			!&loop
@@ -328,15 +328,15 @@
 			  rest of the line plus its newline, leave no visual row )
 			POP
 			&s-skip
-				;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+				;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 				DUP #00 EQU ?&s-done
 				DUP #0a EQU ?&s-eaten
 				POP
-				lay-step
+				;lay-step JSR2
 				!&s-skip
 			&s-eaten
 				POP
-				lay-step
+				;lay-step JSR2
 			&s-done
 				#00 ;lay/sx STA
 				#01 ;lay/bol STA
@@ -347,7 +347,7 @@
 		POP
 		!&loop
 		&sep-real
-			inline-sep
+			;inline-sep JSR2
 			( one space cell when the row has room )
 			;lay/x LDA #00 SWP ;view/cols LDA2 LTH2 ?&sp-ok
 			!&loop
@@ -356,25 +356,25 @@
 				!&loop
 	&newline
 		POP
-		inline-newline
+		;inline-newline JSR2
 		#00 ;lay/style STA
 		( a content row or a collapsed blank row ? )
 		;lay/x LDA #00 EQU ?&blankrow
 		#00 ;lay/x STA
 		#01 ;lay/bol STA
 		#00 ;lay/lastblank STA
-		lay-row
+		;lay-row JSR2
 		!&loop
 		&blankrow
 			;lay/lastblank LDA ?&skiprow
 			#01 ;lay/lastblank STA
-			lay-row
+			;lay-row JSR2
 			!&loop
 			&skiprow
 				!&loop
 	&eof
 		POP
-		inline-flush
+		;inline-flush JSR2
 		;lay/stop LDA #00 EQU ?&eof-norm
 		!&end
 		&eof-norm
@@ -392,7 +392,7 @@
 		  peeks the main cursor directly and consumes as it goes )
 		#01 ;lay/dn STA
 		&hs
-			;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+			;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 			DUP #23 EQU ?&hs-more
 			( the run ends: a space makes it a heading )
 			DUP #20 EQU ?&h-yes
@@ -401,21 +401,21 @@
 			POP
 			&lit
 				;lay/dn LDA #00 EQU ?&lit-done
-				#23 inline-put
+				#23 ;inline-put JSR2
 				;lay/dn LDA #01 SUB ;lay/dn STA
 				!&lit
 			&lit-done
 				!&loop
 			&hs-more
 				POP
-				lay-step
+				;lay-step JSR2
 				;lay/dn LDA INC ;lay/dn STA
 				!&hs
 			&h-yes
 				( every hash is consumed; the space terminator is
 				  still under the cursor )
 				POP
-				lay-step
+				;lay-step JSR2
 				#10 ;lay/style STA
 				#00 ;lay/bol STA
 				#00 ;lay/lastblank STA
@@ -424,13 +424,13 @@
 	&quote
 		POP
 		( consume one space after the marker when present )
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		DUP #20 EQU ?&q-sp
 		POP
 		!&q-set
 		&q-sp
 			POP
-			lay-step
+			;lay-step JSR2
 		&q-set
 			#40 ;lay/style STA
 			#00 ;lay/bol STA
@@ -441,24 +441,24 @@
 		( a fence needs two more ticks at the cursor: the cursor sits
 		  past the dispatched tick, so the peeks check bytes two and
 		  three; otherwise the tick flows on as an inline delimiter )
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		#60 NEQ ?&content
-		;lay/plo LDA2 INC2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 INC2 ;lay/phi LDA2 ;doc-peek JSR2
 		#60 NEQ ?&content
 		( it is a fence: consume the remaining ticks and the line )
-		lay-step
-		lay-step
+		;lay-step JSR2
+		;lay-step JSR2
 		;lay/fence LDA #01 EOR ;lay/fence STA
 		&t-skip
-			;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+			;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 			DUP #00 EQU ?&t-done
 			DUP #0a EQU ?&t-eat
 			POP
-			lay-step
+			;lay-step JSR2
 			!&t-skip
 		&t-eat
 			POP
-			lay-step
+			;lay-step JSR2
 		&t-done
 			( the fence ate its newline: the next line still opens a block )
 			#01 ;lay/bol STA
@@ -476,12 +476,12 @@
 		( - at the line start: a marker, a rule, or plain text; a
 		  pending Setext H2 underline pre-empts the rule scan )
 		;lay/sx LDA #02 EQU ?&s-eat
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		DUP #20 EQU ?&list-mark
 		( the dash and its look-ahead re-enter through dash-run's own
 		  peek — the dispatch copies drop here, or they ride the loop
-		  forever; the list-mark path keeps both, the marker byte is
-		  what inline-byte buffers )
+		  forever; the list-mark ;path JSR2 keeps both, the marker byte is
+		  what ;inline-byte JSR2 buffers )
 		POP2
 		( look ahead for a rule: two more dashes then a space, newline
 		  or end. The scan peeks the main cursor directly and consumes
@@ -490,7 +490,7 @@
 		#00 ;lay/dn STA
 		&dash-run
 			( cursor at the next unexamined byte, stack empty )
-			;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+			;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 			DUP #2d EQU ?&dash-more
 			( the run ends: a space, newline or end line makes 3+ a rule )
 			DUP #20 EQU ?&dash-rule
@@ -499,11 +499,11 @@
 			( plain text: the first dash renders now, the loop re-peeks
 			  the following bytes )
 			POP
-			#2d inline-put
+			#2d ;inline-put JSR2
 			!&loop
 			&dash-more
 				POP
-				lay-step
+				;lay-step JSR2
 				;lay/dn LDA INC ;lay/dn STA
 				!&dash-run
 			&dash-rule
@@ -516,22 +516,22 @@
 				  terminator flows through the main loop )
 				&dash-lit
 					;lay/dn LDA #00 EQU ?&dash-lit-done
-					#2d inline-put
+					#2d ;inline-put JSR2
 					;lay/dn LDA #01 SUB ;lay/dn STA
 					!&dash-lit
 				&dash-lit-done
 					!&loop
 			&d-skip
 				( consume to the newline and draw the rule )
-				;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+				;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 				DUP #00 EQU ?&d-drawn
 				DUP #0a EQU ?&d-eaten
 				POP
-				lay-step
+				;lay-step JSR2
 				!&d-skip
 			&d-eaten
 				POP
-				lay-step
+				;lay-step JSR2
 			&d-drawn
 			!&d-rule-draw
 			&d-rule-draw
@@ -552,14 +552,14 @@
 						;lay/dn LDA INC ;lay/dn STA
 						!&rule
 				&rule-done
-					lay-row
+					;lay-row JSR2
 					#01 ;lay/bol STA
 					#00 ;lay/lastblank STA
 					!&loop
 
 	&star
 		( * at the line start: a marker or an emphasis intro )
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		DUP #20 EQU ?&list-mark
 		( not a marker: the peeked byte goes back to the main loop,
 		  the star renders as text below )
@@ -568,7 +568,7 @@
 
 	&plus
 		( + at the line start: a marker or plain text )
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		DUP #20 EQU ?&list-mark
 		( not a marker: the peeked byte goes back to the main loop,
 		  the plus renders as text below )
@@ -579,15 +579,15 @@
 		POP
 		( emit the marker literally: the current byte is still the
 		  marker character, buffered as a word of one )
-		inline-byte
-		inline-flush
+		;inline-byte JSR2
+		;inline-flush JSR2
 		( one gap cell for the marker's space )
 		;lay/x LDA #00 SWP ;view/cols LDA2 LTH2 ?&mark-gap
 		!&mark-done
 		&mark-gap
 			;lay/x LDA INC ;lay/x STA
 		&mark-done
-			lay-step
+			;lay-step JSR2
 			( consume the space that opened the marker )
 			#00 ;lay/bol STA
 			#00 ;lay/lastblank STA
@@ -600,11 +600,11 @@
 		;lay/phi LDA2 ;lay/l2 STA2
 		#00 ;lay/dn STA
 		&digs
-			;lay/l1 LDA2 ;lay/l2 LDA2 doc-peek
+			;lay/l1 LDA2 ;lay/l2 LDA2 ;doc-peek JSR2
 			DUP #30 SUB #0a LTH #00 EQU ?&d-done
 			POP
 			;lay/dn LDA INC ;lay/dn STA
-			lay-tstep
+			;lay-tstep JSR2
 			;lay/dn LDA #03 LTH ?&digs
 			( run capped: the peek is consumed, continue at the mark )
 			!&d-mark
@@ -612,27 +612,27 @@
 			POP
 		&d-mark
 			( expect a dot then a space at the scan cursor )
-			;lay/l1 LDA2 ;lay/l2 LDA2 doc-peek
+			;lay/l1 LDA2 ;lay/l2 LDA2 ;doc-peek JSR2
 			#2e NEQ ?&plain-num
-			lay-tstep
-			;lay/l1 LDA2 ;lay/l2 LDA2 doc-peek
+			;lay-tstep JSR2
+			;lay/l1 LDA2 ;lay/l2 LDA2 ;doc-peek JSR2
 			#20 NEQ ?&plain-num
 			( a numbered marker: emit the first digit, the rest, the
 			  dot and the space, then flush as one run )
-			inline-byte
+			;inline-byte JSR2
 			&n-eat
 				;lay/dn LDA #00 EQU ?&n-dot
-				;lay/plo LDA2 ;lay/phi LDA2 doc-peek
-				inline-byte
-				lay-step
+				;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
+				;inline-byte JSR2
+				;lay-step JSR2
 				;lay/dn LDA #01 SUB ;lay/dn STA
 				!&n-eat
 			&n-dot
-				#2e inline-put
-				#20 inline-put
-				lay-step
-				lay-step
-				inline-flush
+				#2e ;inline-put JSR2
+				#20 ;inline-put JSR2
+				;lay-step JSR2
+				;lay-step JSR2
+				;inline-flush JSR2
 				#00 ;lay/bol STA
 				#00 ;lay/lastblank STA
 				!&loop

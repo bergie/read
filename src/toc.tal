@@ -4,12 +4,12 @@
   collecting ATX heading lines (#-####, the run's length capped 4, a
   space or line end follows the run), one frame-budgeted slice per
   screen vector tick — the full heading list is never buffered, every
-  drawer page re-streams, and Esc aborts a mid-walk pass. Entries
+  drawer ;page JSR2 re-streams, and Esc aborts a mid-walk pass. Entries
   park nine-per-page in a 36-byte stride at toc/ent: off-hi, off-lo,
   level, then the NUL-terminated text (32 chars — the drawer's width
   minus the level indent). The entry holding
-  the page's start byte renders inverted. 1-9 or Enter jumps the
-  cursor, Space/b page the drawer, Esc closes. Scratch: toc/* — the
+  the ;page JSR2's start byte renders inverted. 1-9 or Enter jumps the
+  cursor, Space/b ;page JSR2 the drawer, Esc closes. Scratch: toc/* — the
   entries park in toc/ent (0x7800, the hitbox/link gap). )
 
 @m-toc-title "Contents 00
@@ -20,8 +20,8 @@
   starts. The console front-end has no frame vector — there the walk
   runs synchronously to the end. )
 @toc-open ( -- )
-	toc-scan-reset
-	toc-run
+	;toc-scan-reset JSR2
+	;toc-run JSR2
 	JMP2r
 
 ( -- : the walk's runner: the GUI drives it through the frame vector,
@@ -29,7 +29,7 @@
 @toc-run ( -- )
 	;front-end LDA #01 EQU ?&done
 	&loop
-		toc-scan-frames
+		;toc-scan-frames JSR2
 		POP
 		;toc/on LDA #02 EQU ?&loop
 	&done
@@ -58,7 +58,7 @@
 	#0000 ;toc/ls-hi STA2
 	#0000 ;toc/seen STA2
 	#ff ;toc/inv STA
-	toc-step
+	;toc-step JSR2
 	( the threshold starts at the step: the percent's first rise )
 	;toc/step-lo LDA2 ;toc/thr-lo STA2
 	;toc/step-hi LDA2 ;toc/thr-hi STA2
@@ -81,7 +81,7 @@
 	&bits
 		( the dividend's top bit, then the block shifts left )
 		;toc/blk-d #0004 ADD2 LDA #80 AND #07 SFT
-		;toc/blk-d toc-blk-shl
+		;toc/blk-d ;toc-blk-shl JSR2
 		( R = R<<1 | the bit )
 		;toc/rm LDA #10 SFT ORA
 		;toc/rm STA
@@ -134,6 +134,6 @@
 	JMP2r
 
 ( -- done^ : one frame slice of the walk: up to 0x0200 bytes through
-  doc-peek, the line state machine advancing per byte. Returns 1 when
+  ;doc-peek JSR2, the line state machine advancing per byte. Returns 1 when
   the walk finished — on rides 2 -> 1, or 0 after a step-back reset
   so the next slice continues the replacement pass. )

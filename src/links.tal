@@ -36,7 +36,7 @@
 		;link/d LDA2
 		;link-arena ;link/ptr LDA2 ADD2
 		#00 ;link/e1 LDA
-		mem-cpy
+		;mem-cpy JSR2
 		#00 ;link-arena ;link/ptr LDA2 ADD2 #00 ;link/e1 LDA ADD2
 		STA
 		( the 12-byte entry: x, y, w, kind, arena offset, length. The
@@ -119,9 +119,9 @@
 	DUP #23 EQU ?&internal
 	POP
 	( the external-url prefixes: the url.tsv/fetch machinery lands
-	  with its slice — for now the honest toast )
-	;link/d LDA2 ;s-http #0005 mem-eq ?&external
-	;link/d LDA2 ;s-gemini #0007 mem-eq ?&external
+	  with its slice — for now the honest ;toast JSR2 )
+	;link/d LDA2 ;s-http #0005 ;mem-eq JSR2 ?&external
+	;link/d LDA2 ;s-gemini #0007 ;mem-eq JSR2 ?&external
 	( any other scheme target dispatches verbatim — §11.8: the host
 	  routes lxmf:, fetch:, bon:, or launches a <name>.rom )
 	;link/d LDA2 ;link/a STA2
@@ -134,12 +134,12 @@
 		!&colon
 	&verbatim
 		( the raw target, NUL-terminated, is the to: slug )
-		;link/d LDA2 ;io-stage ;link/e1 LDA #00 SWP mem-cpy
+		;link/d LDA2 ;io-stage ;link/e1 LDA #00 SWP ;mem-cpy JSR2
 		#00 ;io-stage ;link/e1 LDA #00 SWP ADD2 STA
 		;io-stage ;plumb-slug STA2
 		#0000 ;plumb-pathp STA2
-		plumb-send ?&v-ok
-			;m-noplumb str-len toast-show
+		;plumb-send JSR2 ?&v-ok
+			;m-noplumb ;str-len JSR2 ;toast-show JSR2
 		&v-ok
 		JMP2r
 	&relative
@@ -185,7 +185,7 @@
 			( the scan's NUL byte rides the jump — drop it )
 			POP
 		&dir-body
-		;path-buf ;io-stage ;link/b LDA2 mem-cpy
+		;path-buf ;io-stage ;link/b LDA2 ;mem-cpy JSR2
 		( the decoded target after the prefix, %XX escapes resolved )
 		;io-stage ;link/b LDA2 ADD2 ;link/a STA2
 		;link/d LDA2 ;link/f STA2
@@ -204,11 +204,11 @@
 			  literal )
 			;link/e2 LDA2 #0003 LTH2 ?&pct-lit
 			( the high nibble )
-			;link/f LDA2 INC2 LDA hex-nib
+			;link/f LDA2 INC2 LDA ;hex-nib JSR2
 			DUP #ff EQU ?&pct-lit
 			;link/b STA
 			( the low nibble )
-			;link/f LDA2 INC2 INC2 LDA hex-nib
+			;link/f LDA2 INC2 INC2 LDA ;hex-nib JSR2
 			DUP #ff EQU ?&pct-lit
 			( the byte: hi*16 + lo )
 			;link/b LDA #10 MUL
@@ -248,57 +248,57 @@
 	&exists
 		( the origin parks for the Backspace return; a full stack
 		  still opens — it just is not returnable )
-		docstack-push
+		;docstack-push JSR2
 		POP
 		( the resolved path becomes the open path )
-		;io-stage ;path-buf ;link/e2 LDA2 mem-cpy
+		;io-stage ;path-buf ;link/e2 LDA2 ;mem-cpy JSR2
 		;link/e2 LDA2 ;path/len STA2
-		doc-load
+		;doc-load JSR2
 		( the fragment jump rides the ToC slice — the open is real )
 		;link/c LDA ?&frag-toast
 		JMP2r
 		&frag-toast
-			;m-anchor str-len toast-show
+			;m-anchor ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&missing2
 		( the DUP'd stat byte rides the jump — drop it )
 		POP
 	&missing
 		( under notes/ ? the edit escalation; else verbatim dispatch )
-		;io-stage ;s-notes #0006 mem-eq ?&escalate
+		;io-stage ;s-notes #0006 ;mem-eq JSR2 ?&escalate
 		( verbatim: the raw target as the to: slug — io-stage's
 		  resolved copy is dead now )
-		;link/d LDA2 ;io-stage ;link/e1 LDA #00 SWP mem-cpy
+		;link/d LDA2 ;io-stage ;link/e1 LDA #00 SWP ;mem-cpy JSR2
 		#00 ;io-stage ;link/e1 LDA #00 SWP ADD2 STA
-		;io-stage plumb-send ?&v2-ok
-			;m-noplumb str-len toast-show
+		;io-stage ;plumb-send JSR2 ?&v2-ok
+			;m-noplumb ;str-len JSR2 ;toast-show JSR2
 		&v2-ok
 		JMP2r
 		&escalate
 			;plumb-edit ;plumb-slug STA2
 			;io-stage ;plumb-pathp STA2
-			plumb-send ?&e-ok
-				;m-noplumb str-len toast-show
+			;plumb-send JSR2 ?&e-ok
+				;m-noplumb ;str-len JSR2 ;toast-show JSR2
 			&e-ok
 		JMP2r
 	&internal
 		( the heading-slug jump rides the ToC slice )
 		POP
-		;m-anchor str-len toast-show
+		;m-anchor ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&external
 		( the host fetch machinery lands with its slice: the honest
-		  toast shows the target )
+		  ;toast JSR2 shows the target )
 		;link/d LDA2
 		;toast-buf INC2 INC2 INC2 INC2 INC2
 		#00 ;link/e1 LDA
-		mem-cpy
-		;url-prefix ;toast-buf #0005 mem-cpy
+		;mem-cpy JSR2
+		;url-prefix ;toast-buf #0005 ;mem-cpy JSR2
 		;toast-buf #0005 ADD2 #00 ;link/e1 LDA ADD2
 		;link/f STA2
 		#00 ;link/f LDA2 STA
 		;link/e1 LDA INC INC INC INC INC ;toast/n STA
-		paint-view
+		;paint-view JSR2
 	JMP2r
 
 @s-http 68 74 74 70 3a

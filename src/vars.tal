@@ -1,10 +1,10 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( vars.tal — the reader's register file and static RAM map.
-  reader.md section 5.1 places the variables on the zero page; the real
+  reader.md section 5.1 places the variables on the zero ;page JSR2; the real
   placement is a fixed block at 0x2f00, group symbol @read — the same
   documented deviation the editor makes (its register file lives at
-  0x2f00 too): the Varvara device page occupies 0x0000-0x00ff and the
-  zero page would fragment the register file across the device labels.
+  0x2f00 too): the Varvara device ;page JSR2 occupies 0x0000-0x00ff and the
+  zero ;page JSR2 would fragment the register file across the device labels.
 
   Offsets are ( lo-short hi-short ) pairs unless marked otherwise.
 
@@ -14,7 +14,7 @@
     0x3900 and the register file at 0xe750 keeps its documented
     placement:
 
-    0x3900  page history ring   512 x 4 bytes (lo, hi shorts)
+    0x3900  ;page JSR2 history ring   512 x 4 bytes (lo, hi shorts)
     0x4100  document stack      the link / drawer return stack
     0x4500  hitbox table        64 x 12 bytes (x, y, w, kind, target
                                 arena offset, target len)
@@ -25,10 +25,10 @@
                                 document's header block
     0x5900  io stage            one File read window for the chunk
                                 walks (url.tsv, search, ToC)
-    0x5b00  path buffer         the open document's path (256 bytes)
-    0x5c00  prompt / pattern    search pattern + prompt line
+    0x5b00  ;path JSR2 buffer         the open document's ;path JSR2 (256 bytes)
+    0x5c00  ;prompt JSR2 / pattern    search pattern + prompt line
     0x5c80  formatting bufs     decimal + toast staging
-    0x5d00  toast stage         the toast line
+    0x5d00  ;toast JSR2 stage         the ;toast JSR2 line
     0x5d80  spool stage         fetch-job staging (512 bytes)
     0x6000  document window     32 KB sliding window (reader.md asks
                                 40 KB at 0x6000; the window is 32 KB so
@@ -37,7 +37,7 @@
                                 base makes the slide math a mask. The
                                 lookbehind/lookahead split of section
                                 5.1 is realized as this one window with
-                                a 4 KB slide granularity; see doc.tal.) )
+                                a 4 KB slide granularity; see ;doc JSR2.tal.) )
 
 ( the var band lives above the font atlas: the code outgrew the
   documented 0x2700-0x2f00 band (the plumb dispatch, the Backspace
@@ -131,7 +131,7 @@
 @ann/p $2 @ann/q $2 @ann/r $2 @ann/s $2 ( the field extent parks )
 @ann/g $2 @ann/h $1 @ann/i $2 @ann/j $1 @ann/f $2 ( the recfile helper parks )
 @ann/l $1 @ann/ri $1 ( the painted span's author layer, then the
-  resolve loop's own index — ann-key clobbers ann/i, so the loop
+  resolve loop's own index — ;ann-key JSR2 clobbers ann/i, so the loop
   may not share it; the second byte was pad )
 @norm/dst $2 @norm/cap $1 @norm/n $1
 @norm/ls $1 @norm/mk $1 @norm/u8 $1 @norm/lbl $1
@@ -143,7 +143,7 @@
   slot cap matches )
 
 ( the annotation write side: the 5.7 highlight capture and the 11.8
-  record composer. The capture walks the page's rendered cells, so the
+  record composer. The capture walks the ;page JSR2's rendered cells, so the
   selection rides cell offsets; the record writes through the 11.4
   recfile field writer )
 @hl/on $1 ( highlight mode: 0 off, 1 on )
@@ -152,7 +152,7 @@
 @hl/word $1 ( the selection is word-aligned )
 @hl/normn $1 ( the captured anchor's normalized length )
 |9c88 @hl-norm $50 ( the captured anchor's normalized form )
-@ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
+|a370 @ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
 @ann-w/n $2 ( the composed record's byte count )
 @ann-w/id $8 ( the composing record's fnv id bytes )
 @ann-w/rect $2 ( the record being composed in the table, or 0 )
@@ -167,7 +167,7 @@
 
 ( -- the ToC drawer's state, reader.md 5.4 — the pad between the
   records table and the module scratch. The walk streams the document
-  from byte 0 a frame-slice at a time; every drawer page re-streams,
+  from byte 0 a frame-slice at a time; every drawer ;page JSR2 re-streams,
   the full heading list is never buffered )
 |a9c8 @toc &on $1 ( 0 closed, 1 shown, 2 walking )
 &ln $1 ( the line state: 0 plain, 1 hash run, 2 heading text )
@@ -183,7 +183,7 @@
 @toc/step-lo $2 @toc/step-hi $2 ( the percent's threshold step: size / 100 )
 @toc/thr-lo $2 @toc/thr-hi $2 ( the percent's next threshold )
 @toc/pi $1 ( the entries loop's index — pc/i is the paint
-  module's scratch and the paint-str's x store clobbers it )
+  module's scratch and the ;paint-str JSR2's x store clobbers it )
 @toc/rm $1 ( the divide's remainder short )
 @toc/it $1 ( the divide's iteration counter )
 @toc/ql $2 @toc/qh $2 ( the divide's quotient pair )

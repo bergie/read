@@ -51,8 +51,10 @@
 	#00 ;tmp/b STA ( i )
 	&loop
 		( shift = (3 - i) * 4, then x >> shift )
-		#03 ;tmp/b LDA SUB #00 SWP #04 MUL
-		;tmp/c STA2
+		( the shift as a byte: 3-i times 4, max 12 — tmp/c rides as a
+		  byte cell here, matching the LDA reads below )
+		#03 ;tmp/b LDA SUB #04 MUL
+		;tmp/c STA
 		;tmp/d LDA2 ;tmp/c LDA SFT2
 		#000f AND2
 		DUP2 #000a LTH2 ?&d
@@ -73,7 +75,7 @@
   0x100000001b3 = 2^40 + 0x1b3, so x*prime = (x<<40 mod 2^64) +
   x*0x1b3, and x*0x1b3 accumulates x<<b over the set bits {0,1,4,5,7,8}
   with one shift per bit position. ~400 cycles per byte: whole-file
-  doc hashing is capped at 64 KB (doc.tal); URL and anchor ids are
+  ;doc JSR2 hashing is capped at 64 KB (;doc JSR2.tal); URL and anchor ids are
   short strings. Scratch blocks live below. )
 
 

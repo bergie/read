@@ -1,12 +1,12 @@
 ( bar.tal - the context bar: the bottom row shows the active view's
   verbs, reader.md 5.5 and HIG 7.8. The active category resolves at
-  draw time from the view state -- the prompt owns the keyboard over
-  the drawer, the drawer (walking or settled) over the reading view,
-  highlight mode colors the reading view -- so no state change needs
+  draw time from the ;view JSR2 state -- the ;prompt JSR2 owns the keyboard over
+  the drawer, the drawer (walking or settled) over the reading ;view JSR2,
+  highlight mode colors the reading ;view JSR2 -- so no state change needs
   to call the bar: every state change repaints, and the repaint picks
   the right verbs. Each entry renders as its key glyph, a space, then
   the verb label -- the same letters the user presses. The paint
-  module draws the bar through the paint-bar hook cell so the suites
+  module draws the bar through the ;paint-bar JSR2 hook cell so the suites
   (no vocabulary) still assemble; the ROM wires the hook at boot.
 
   Table format, per category: a length byte (6n+1), a dict pointer,
@@ -40,7 +40,7 @@
 
 @bar-draw ( -- )
 	( the active category, parked; n = ( the length byte - 1 ) / 6 )
-	bar-cat
+	;bar-cat JSR2
 	;bar/cat STA2
 	;bar/cat LDA2 LDA #01 SUB #06 DIV ;bar/n STA
 	( the bar's row: the view's bottom cell row )
@@ -61,7 +61,7 @@
 		( its length, parked in bar/ln -- str-len leaves the pointer
 		  above the count, so park the count first )
 		;bar/lbl LDA2
-		str-len
+		;str-len JSR2
 		;bar/ln STA
 		POP2
 		( fmt-b: the key glyph, a space, NUL )
@@ -69,12 +69,12 @@
 		#20 ;fmt-b INC2 STA
 		#00 ;fmt-b INC2 INC2 STA
 		( the key glyph at the current cell )
-		;bar/x LDA2 ;bar/y LDA2 #00 ;fmt-b paint-str
+		;bar/x LDA2 ;bar/y LDA2 #00 ;fmt-b ;paint-str JSR2
 		( the label right after )
 		;bar/x LDA2 #0002 ADD2
 		;bar/y LDA2 #00
 		;bar/lbl LDA2
-		paint-str
+		;paint-str JSR2
 		( x += 2 + ln + 1 gap )
 		;bar/x LDA2
 		#0002 ADD2

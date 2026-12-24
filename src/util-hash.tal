@@ -82,27 +82,27 @@
 	#0000 ;fnv-a #0004 ADD2 STA2
 	#0000 ;fnv-a #0006 ADD2 STA2
 	( bit 0: the prime's low bit is set )
-	;fnv-s ;fnv-a add-64
+	;fnv-s ;fnv-a ;add-64 JSR2
 	( bit 1 )
-	;fnv-s shl-64
-	;fnv-s ;fnv-a add-64
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;fnv-a ;add-64 JSR2
 	( bit 4: three more shifts )
-	;fnv-s shl-64
-	;fnv-s shl-64
-	;fnv-s shl-64
-	;fnv-s ;fnv-a add-64
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;fnv-a ;add-64 JSR2
 	( bit 5: one more shift )
-	;fnv-s shl-64
-	;fnv-s ;fnv-a add-64
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;fnv-a ;add-64 JSR2
 	( bit 7: two more shifts )
-	;fnv-s shl-64
-	;fnv-s shl-64
-	;fnv-s ;fnv-a add-64
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;fnv-a ;add-64 JSR2
 	( bit 8: the top bit of the prime, always set )
-	;fnv-s shl-64
-	;fnv-s ;fnv-a add-64
+	;fnv-s ;shl-64 JSR2
+	;fnv-s ;fnv-a ;add-64 JSR2
 	( t += u, then the state = t )
-	;fnv-a ;fnv-t add-64
+	;fnv-a ;fnv-t ;add-64 JSR2
 	;fnv-t LDA2 ;fnv STA2
 	;fnv-t INC2 INC2 LDA2 ;fnv INC2 INC2 STA2
 	;fnv-t #0004 ADD2 LDA2 ;fnv #0004 ADD2 STA2
@@ -116,16 +116,16 @@
 	;fnv #0006 ADD2 LDA2
 	EOR2
 	;fnv #0006 ADD2 STA2
-	fnv-mul
+	;fnv-mul JSR2
 	JMP2r
 
 ( buf* len* -- : hash a byte range. The length parks in tmp/o —
-  never tmp/g, which add-64 and shl-64 clobber under it. )
+  never tmp/g, which ;add-64 JSR2 and ;shl-64 JSR2 clobber under it. )
 @fnv-buf ( buf* len* -- )
 	;tmp/o STA2
 	&loop
 		;tmp/o LDA2 #0000 EQU2 ?&done
-		LDAk fnv-byte
+		LDAk ;fnv-byte JSR2
 		INC2
 		;tmp/o LDA2 #0001 SUB2 ;tmp/o STA2
 		!&loop

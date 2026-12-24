@@ -1,14 +1,14 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( doc.tal — the document model: a 32 KB sliding window over the open
   file, 32-bit byte offsets, and the open-time full pass that measures
-  the size and computes the FNV-1a 64-bit doc hash. The File device has
+  the size and computes the FNV-1a 64-bit ;doc JSR2 hash. The File device has
   no seek at the pinned VM revision, so the window slides in 4 KB steps
   while reads stay sequential, and backward or far jumps reopen the file
   and re-read forward to the 32 KB-aligned chunk base — reader.md's
   lookbehind/lookahead split realized as one window. The measure pass
   hashes the whole file: doc_hash is fnv1a64 over the raw bytes, the
   annotation staleness identity (reader.md 11.3, 11.6). Scratch: the
-  doc/a..e block — nothing may hold it across a doc call. )
+  doc/a..e block — nothing may hold it across a ;doc JSR2 call. )
 
 
 ( doc/a..e, the parked offsets, live in vars.tal's register file )
@@ -33,7 +33,7 @@
 	POP
 	( the measure pass: read 0x8000 chunks, hash each, slide forward
 	  in 0x4000 steps until a short read ends the file )
-	fnv-reset
+	;fnv-reset JSR2
 	#0000 ;doc/size-lo STA2
 	#0000 ;doc/size-hi STA2
 	#0040 ;doc/hash-cap STA2
@@ -44,43 +44,43 @@
 		DUP2 #0000 EQU2 ?&done
 		( hash the first 64 bytes: doc_hash is a v1 prefix identity —
 		  the 11.3/11.6 staleness check, cycle-budgeted; past the cap
-		  the prefix stands and the fast path falls back to search.
+		  the prefix stands and the fast ;path JSR2 falls back to search.
 		  The remaining budget rides in doc/hash-cap )
 		;tmp/a STA2
 		;doc/hash-cap LDA2 #0000 EQU2 ?&pass-size
 		;tmp/a LDA2 ;doc/hash-cap LDA2 LTH2 ?&pass-take
 		( the cap binds: hash the remaining budget )
-		;docwin ;doc/hash-cap LDA2 fnv-buf
+		;docwin ;doc/hash-cap LDA2 ;fnv-buf JSR2
 		#0000 ;doc/hash-cap STA2
 		!&pass-size
 		&pass-take
-			;docwin ;tmp/a LDA2 fnv-buf
+			;docwin ;tmp/a LDA2 ;fnv-buf JSR2
 			;doc/hash-cap LDA2 ;tmp/a LDA2 SUB2
 			;doc/hash-cap STA2
 		&pass-size
 		( size += n )
 		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
-		o32-add
+		;o32-add JSR2
 		;doc/size-hi STA2 ;doc/size-lo STA2
 		.File1/success DEI2 DUP2 ;doc/wlen STA2
 		( full chunk ? slide and continue )
 		#4000 LTH2 ?&done
-		;docwin #2000 ADD2 ;docwin #2000 mem-cpy
+		;docwin #2000 ADD2 ;docwin #2000 ;mem-cpy JSR2
 		#2000 .File1/length DEO2
 		;docwin #2000 ADD2 .File1/read DEO2
 		( the slide read hashes too, under the same cap )
 		;doc/hash-cap LDA2 #0000 EQU2 ?&slide-size
-		;docwin #2000 ADD2 ;doc/hash-cap LDA2 fnv-buf
+		;docwin #2000 ADD2 ;doc/hash-cap LDA2 ;fnv-buf JSR2
 		#0000 ;doc/hash-cap STA2
 		&slide-size
 		( size += n )
 		;doc/size-lo LDA2 ;doc/size-hi LDA2 .File1/success DEI2
-		o32-add
+		;o32-add JSR2
 		;doc/size-hi STA2 ;doc/size-lo STA2
 		( wlen = wlen - 0x4000 + n, ws += 0x4000 )
 		;doc/wlen LDA2 #2000 SUB2 .File1/success DEI2 ADD2
 		;doc/wlen STA2
-		;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 o32-add
+		;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 ;o32-add JSR2
 		;doc/ws-hi STA2 ;doc/ws-lo STA2
 		( the cursor continues when the slide read filled up )
 		.File1/success DEI2 #2000 EQU2 ;doc/cont STA
@@ -89,19 +89,19 @@
 	&done
 	( the hash parks for the annotation fast path: the fnv buffer
 	  serves later id hashing )
-	;fnv ;doc/hash #0008 mem-cpy
+	;fnv ;doc/hash #0008 ;mem-cpy JSR2
 	#01 ;doc/open STA
 	( a multi-chunk file leaves the window at the tail — reposition
 	  to the start )
 	;doc/size-hi LDA2 #0000 NEQ2 ?&repos
 	;doc/size-lo LDA2 #4000 GTH2 #00 EQU ?&ready
 	&repos
-	#0000 #0000 doc-ensure
+	#0000 #0000 ;doc-ensure JSR2
 	&ready
 	( the annotation sidecars load and resolve against the fresh
-	  hash and window — 11.2's mirrored fast path )
-	annot-load
-	annot-resolve
+	  hash and window — 11.2's mirrored fast ;path JSR2 )
+	;annot-load JSR2
+	;annot-resolve JSR2
 	#01
 	JMP2r
 	&fail
@@ -135,7 +135,7 @@
 		POP
 		( the offset below the window start cannot be served by the
 		  slide — the slide only ever advances ws forward, so behind
-		  the window the reopen is the only path back )
+		  the window the reopen is the only ;path JSR2 back )
 		;doc/a LDA2 ;doc/ws-lo LDA2 LTH2 ?&reopen
 		;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
 		;doc/wlen LDA2 LTH2 ?&ok
@@ -166,10 +166,10 @@
 	( the offset under the ceiling ? slide, else reopen )
 	;doc/a LDA2 ;doc/b LDA2
 	;doc/e LDA2 ;doc/e INC2 LDA #00 SWP
-	o32-lt #00 EQU ?&reopen
+	;o32-lt JSR2 #00 EQU ?&reopen
 	( slide: the old window's second half moves to the window's
 	  front, the new 8 KB read fills the back )
-	;docwin #2000 ADD2 ;docwin #2000 mem-cpy
+	;docwin #2000 ADD2 ;docwin #2000 ;mem-cpy JSR2
 	#2000 .File1/length DEO2
 	;docwin #2000 ADD2 .File1/read DEO2
 	( wlen = wlen - 0x2000 + n )
@@ -177,7 +177,7 @@
 	.File1/success DEI2 ADD2
 	;doc/wlen STA2
 	( ws += 0x2000 )
-	;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 o32-add
+	;doc/ws-lo LDA2 ;doc/ws-hi LDA2 #2000 ;o32-add JSR2
 	;doc/ws-hi STA2 ;doc/ws-lo STA2
 	( the cursor continues when the slide read filled up )
 	.File1/success DEI2 #2000 EQU2 ;doc/cont STA
@@ -195,12 +195,12 @@
 	;path-buf .File1/name DEO2
 	( discard reads down to the chunk base )
 	&skip
-		;doc/c LDA2 ;doc/d LDA2 o32-zero ?&skip-done
+		;doc/c LDA2 ;doc/d LDA2 ;o32-zero JSR2 ?&skip-done
 		#4000 .File1/length DEO2
 		;docwin .File1/read DEO2
 		.File1/success DEI2 #0000 EQU2 ?&skip-done
 		( rem -= #4000 — one 16K discard read per pass )
-		;doc/c LDA2 ;doc/d LDA2 #4000 o32-sub
+		;doc/c LDA2 ;doc/d LDA2 #4000 ;o32-sub JSR2
 		;doc/d STA2 ;doc/c STA2
 		!&skip
 	&skip-done
@@ -209,7 +209,7 @@
 	.File1/success DEI2 DUP2 ;doc/wlen STA2
 	#4000 EQU2 ;doc/cont STA
 	( ws = the chunk base, recomputed — the skip loop consumed the
-	  parked countdown in doc/c..d, and doc/a..b still hold the offset )
+	  parked countdown in ;doc/c JSR2..d, and doc/a..b still hold the offset )
 	;doc/a LDA2 #c000 AND2 ;doc/ws-lo STA2
 	;doc/b INC LDA ;doc/ws-hi INC STA
 	JMP2r
@@ -224,7 +224,7 @@
 	  ever chasing an offset the file does not have )
 	;doc/a LDA2 ;doc/b LDA2
 	;doc/size-lo LDA2 ;doc/size-hi LDA2
-	o32-lt ?&have
+	;o32-lt JSR2 ?&have
 	#00
 	JMP2r
 	&have
@@ -232,7 +232,7 @@
 	;doc/wlen LDA2 #0000 EQU2 ?&blank
 	( re-push the parked offset for the ensure: lo first, hi on top )
 	;doc/a LDA2 ;doc/b LDA2
-	doc-ensure
+	;doc-ensure JSR2
 	( idx = off-lo - ws-lo, wrapped )
 	;doc/a LDA2 ;doc/ws-lo LDA2 SUB2
 	;docwin ADD2 LDA
@@ -257,12 +257,12 @@
 	;doc/c STA2
 	( the path at +4, capped at 123 bytes )
 	;path/len LDA2 #007b GTH2 ?&p-long
-	;path-buf ;doc/c LDA2 #0004 ADD2 ;path/len LDA2 mem-cpy
+	;path-buf ;doc/c LDA2 #0004 ADD2 ;path/len LDA2 ;mem-cpy JSR2
 	#00 ;doc/c LDA2 #0004 ADD2 ;path/len LDA2 ADD2
 	STA
 	!&bump
 	&p-long
-		;path-buf ;doc/c LDA2 #0004 ADD2 #7b #00 SWP mem-cpy
+		;path-buf ;doc/c LDA2 #0004 ADD2 #7b #00 SWP ;mem-cpy JSR2
 		#00 ;doc/c LDA2 #007b ADD2 STA
 	&bump
 	;ds/n LDA INC ;ds/n STA
@@ -273,7 +273,7 @@
 	JMP2r
 
 ( -- ok^ : pop the stack; the path restores into path-buf and the
-  offset parks in ds/o-lo..hi for the caller's pages-seek )
+  offset parks in ds/o-lo..hi for the caller's ;pages-seek JSR2 )
 @docstack-pop ( -- ok^ )
 	;ds/n LDA #00 EQU ?&ds-empty
 	;ds/n LDA #01 SUB ;ds/n STA
@@ -284,11 +284,11 @@
 	( the path back: str-len preserves the pointer and returns a
 	  byte count — a short store here would eat the pointer's high
 	  byte and the copy length would explode )
-	;doc/c LDA2 #0004 ADD2 str-len
+	;doc/c LDA2 #0004 ADD2 ;str-len JSR2
 	;tmp/h STA
 	;path-buf
 	;tmp/h LDA #00 SWP
-	mem-cpy
+	;mem-cpy JSR2
 	;tmp/h LDA #00 SWP ;path/len STA2
 	#00 ;path-buf ;path/len LDA2 ADD2
 	STA

@@ -3,25 +3,25 @@
   (`/`), the go-to-page line (`g`, an ordinal or `N%`) and the ToC
   drawer's input share one line editor on the bottom indicator row.
   The mode lives in pr/mode: 0 closed, 1 search, 2 goto. The line is
-  append-and-backspace — the Acme-style prompt, no cursor motion; the
+  append-and-backspace — the Acme-style ;prompt JSR2, no cursor motion; the
   backspace guard keeps the prefix. Enter runs the mode's action; Esc
-  closes without running. The origin's page start pushes onto the ring
+  closes without running. The origin's ;page JSR2 start pushes onto the ring
   before any jump, so `b` is the undo of every goto, reader.md 5.3.
   The percent math rides the 64-bit block helpers: the multiply is a
   seven-bit shift-add into the pg/c block, the divide a 32-round
   shift-subtract. Scratch: pr/*, pg/* and spool-buf as the addend
   block — the fetch-job staging is unwritten at this slice. )
 
-@m-goto "Goto 20 "page 3a 20 00
+@m-goto "Goto 20 ";page JSR2 3a 20 00
 @m-search "/ 00
-@m-badpg "Bad 20 "page 20 "or 20 "percent 00
+@m-badpg "Bad 20 ";page JSR2 20 "or 20 "percent 00
 @m-search-later "Search 20 "lands 20 "with 20 "the 20 "regex 20 "slice 00
 
 ( -- : open the goto line with its prefix )
 @prompt-open-goto ( -- )
 	#02 ;pr/mode STA
-	;m-goto str-len NIP NIP DUP ;pr/base STA ;prompt/n STA
-	;m-goto ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
+	;m-goto ;str-len JSR2 NIP NIP DUP ;pr/base STA ;prompt/n STA
+	;m-goto ;prompt-buf ;prompt/n LDA #00 SWP ;mem-cpy JSR2
 	#01 ;page/dirty STA
 	JMP2r
 
@@ -29,8 +29,8 @@
 @prompt-open-search ( -- )
 	#01 ;pr/mode STA
 	( the str-len's preserved pointer drains — only the count stays )
-	;m-search str-len NIP NIP DUP ;pr/base STA ;prompt/n STA
-	;m-search ;prompt-buf ;prompt/n LDA #00 SWP mem-cpy
+	;m-search ;str-len JSR2 NIP NIP DUP ;pr/base STA ;prompt/n STA
+	;m-search ;prompt-buf ;prompt/n LDA #00 SWP ;mem-cpy JSR2
 	#01 ;page/dirty STA
 	JMP2r
 
@@ -73,52 +73,52 @@
 		#01 EQU ?&do-search
 		JMP2r
 		&do-goto
-			prompt-close
-			prompt-goto-run
+			;prompt-close JSR2
+			;prompt-goto-run JSR2
 			JMP2r
 		&do-search
-			prompt-close
-			prompt-search-run
+			;prompt-close JSR2
+			;prompt-search-run JSR2
 			JMP2r
 	&esc
 		POP
-		prompt-close
+		;prompt-close JSR2
 	JMP2r
 	&drop
 	POP
 	JMP2r
 
 ( -- : run the goto line: `N` replays the layout to the Nth page, a
-  `N%` tail seeks the byte offset. The origin's page start pushes onto
-  the ring only after the parse succeeds. The prefix (the `Goto page:`
+  `N%` tail seeks the byte offset. The origin's ;page JSR2 start pushes onto
+  the ring only after the parse succeeds. The prefix (the `Goto ;page JSR2:`
   head) fails the decimal parse and falls through to the invalid
-  toast, the origin un-pushed. )
+  ;toast JSR2, the origin un-pushed. )
 @prompt-goto-run ( -- )
 	( the tail: a percent ? the last byte sits at prompt/n - 1 )
 	;prompt/n LDA #01 SUB #00 SWP ;prompt-buf ADD2 LDA #25 EQU ?&pct
 	( the ordinal: the decimal after the prefix, the length the rest )
 	;prompt-buf ;pr/base LDA #00 SWP ADD2
 	;prompt/n LDA ;pr/base LDA SUB #00 SWP
-	dec-parse
+	;dec-parse JSR2
 	DUP2 #0000 EQU2 ?&invalid
-	prompt-close
+	;prompt-close JSR2
 	( the origin rides the ring before the jump )
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
-	pages-goto
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
+	;pages-goto JSR2
 	JMP2r
 	&pct
 		( the count: the decimal up to the tail — the length passes
-		  as the byte dec-parse pops, NIP drops the short's high byte )
+		  as the byte ;dec-parse JSR2 pops, NIP drops the short's high byte )
 		;prompt-buf ;pr/base LDA #00 SWP ADD2
 		;prompt/n LDA #00 SWP ;pr/base LDA #00 SWP SUB2 #0001 SUB2
-		dec-parse
+		;dec-parse JSR2
 		DUP2 #0000 EQU2 ?&invalid
-		prompt-close
-		prompt-goto-pct
+		;prompt-close JSR2
+		;prompt-goto-pct JSR2
 		JMP2r
 	&invalid
 		POP2
-		;m-badpg str-len toast-show
+		;m-badpg ;str-len JSR2 ;toast-show JSR2
 	JMP2r
 
 ( n* -- : the percent tail: the byte offset = the size times the count
@@ -132,11 +132,11 @@
 	;doc/size-lo LDA2
 	;doc/size-hi LDA2
 	;rg/s LDA
-	pr-mul100
-	pr-div100
+	;pr-mul100 JSR2
+	;pr-div100 JSR2
 	( the origin rides the ring before the jump )
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
-	pages-seek
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
+	;pages-seek JSR2
 	JMP2r
 
 ( size-lo size-hi n^ -- rlo rhi : the 32-bit size times a 0..100
@@ -160,12 +160,12 @@
 	#40
 	&bits
 		( the acc doubles )
-		;pg/c shl-64
+		;pg/c ;shl-64 JSR2
 		( the count's bit set ? acc += the size )
 		DUP ;pg/a LDA AND ?&take
 		!&shift
 		&take
-			;spool-buf ;pg/c add-64
+			;spool-buf ;pg/c ;add-64 JSR2
 		&shift
 			( the mask halves )
 			#01 SFT DUP ?&bits
@@ -192,7 +192,7 @@
 		;pg/f LDA #80 AND #07 SFT ORA
 		;pg/a STA
 		( the block shifts left )
-		;pg/c shl-64
+		;pg/c ;shl-64 JSR2
 		( rem >= 100 ? rem -= 100 and the quotient's bit sets )
 		;pg/a LDA #64 LTH ?&nosub
 			#64 ;pg/a SUB
@@ -207,9 +207,9 @@
 
 ( -- : run the search line: compile the pattern with the vendored
   regex module, then walk the document stream forward from the current
-  page start in 0x200-byte chunks — the ≤511-byte staging, a pattern
+  ;page JSR2 start in 0x200-byte chunks — the ≤511-byte staging, a pattern
   straddling a boundary is found on the next walk, the documented
-  limitation. The first hit seeks the view to the match's page and
+  limitation. The first hit seeks the ;view JSR2 to the match's ;page JSR2 and
   parks the span in the overlay table, inverted. A compile failure
   toasts the engine's message and keeps the line open. The zero-page
   pattern persists for n/N, reader.md 5.4. )
@@ -221,7 +221,7 @@
 	;prompt-buf ;pr/base LDA #00 SWP ADD2
 	;pat-buf
 	;prompt/n LDA ;pr/base LDA SUB #00 SWP
-	mem-cpy
+	;mem-cpy JSR2
 	( the compile: the engine answers the regex or sets rx-error )
 	;prompt-buf ;pr/base LDA #00 SWP ADD2
 	compile
@@ -229,34 +229,34 @@
 	( the compiled regex parks in pg/e for the search )
 	;pg/e STA2
 	( the window: NUL-terminate at the valid length — the byte sits
-	  inside the window's own 32 KB, refilled by the next doc-ensure )
+	  inside the window's own 32 KB, refilled by the next ;doc-ensure JSR2 )
 	#00
 	;docwin ;doc/wlen LDA2 ADD2
 	STA
 	( the search: the window as the string, the compiled regex )
 	;docwin ;pg/e LDA2 rx-search ?&hit
 	( no hit ? the toast, the view stays )
-	;m-nohit str-len toast-show
+	;m-nohit ;str-len JSR2 ;toast-show JSR2
 	JMP2r
 	&hit
 	( the match: the window-relative span → the absolute offset →
-	  the seek lands on the match's page; the origin rides the ring
+	  the seek lands on the match's ;page JSR2; the origin rides the ring
 	  first so `b` undoes the search jump, reader.md 5.4 )
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
 	;search-start LDA2 ;docwin SUB2
 	;doc/ws-lo LDA2 ADD2
 	( the seek wants the 32-bit pair: the match's hi word = 0 )
 	#0000
-	pages-seek
+	;pages-seek JSR2
 	JMP2r
 	&invalid
-		;rx-error-msg LDA2 str-len toast-show
+		;rx-error-msg LDA2 ;str-len JSR2 ;toast-show JSR2
 	JMP2r
 
 @m-nohit "No 20 "matches 00
 
 ( -- : paint the open prompt over the bottom indicator row: the line
-  in video inversion. A closed prompt paints nothing. )
+  in video inversion. A closed ;prompt JSR2 paints nothing. )
 @prompt-paint ( -- )
 	;pr/mode LDA #00 EQU ?&done
 	( the bottom row: y0 + rows )
@@ -283,6 +283,6 @@
 	;pc/y LDA2
 	#81
 	;prompt-buf
-	paint-str
+	;paint-str JSR2
 	&done
 	JMP2r

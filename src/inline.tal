@@ -2,8 +2,8 @@
 ( inline.tal — the word buffer and the inline Markdown state machine
   that feeds it: emphasis toggles, code spans, [label](target) links,
   ![alt](target) image placeholders and bare https:// autolinks. The
-  block scanner in layout.tal drives inline-byte for content bytes and
-  inline-sep at word boundaries; inline-flush emits the buffered word
+  block scanner in layout.tal drives ;inline-byte JSR2 for content bytes and
+  ;inline-sep JSR2 at word boundaries; inline-flush emits the buffered word
   through the layout cell painter. Word bytes carry a per-byte style;
   a link word registers its hitbox when the flush sees the pending
   target captured into inl/tmp. )
@@ -47,17 +47,17 @@
 	&label-end
 		( ] — a target may follow )
 		POP
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		#28 EQU ?&to-target
 		( no target: the bracket renders literally )
-		#5d inline-put
+		#5d ;inline-put JSR2
 		#00 ;inl/state STA
 		JMP2r
 	&to-target
 		#02 ;inl/state STA
 		#00 ;inl/tn STA
 		( consume the open-paren )
-		lay-step
+		;lay-step JSR2
 		JMP2r
 	&target
 		POP
@@ -83,16 +83,16 @@
 		!&buf-plain
 	&img-end
 		POP
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		#28 EQU ?&img-target
-		#5d inline-put
+		#5d ;inline-put JSR2
 		#00 ;inl/state STA
 		JMP2r
 	&img-target
 		#02 ;inl/state STA
 		#00 ;inl/tn STA
 		( the target capture continues in state 2 )
-		lay-step
+		;lay-step JSR2
 		JMP2r
 	&url
 		POP
@@ -105,7 +105,7 @@
 			#00 ;inl/state STA
 			#01 ;inl/pending STA
 			POP
-			inline-flush
+			;inline-flush JSR2
 			JMP2r
 		&url-keep
 			( capture into the target staging too )
@@ -161,28 +161,28 @@
 		JMP2r
 	&bang
 		( ! — an image when [ follows )
-		;lay/plo LDA2 ;lay/phi LDA2 doc-peek
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
 		#5b EQU ?&img-open
 		!&buf-plain
 		&img-open
 			( consume the bracket and stamp the placeholder prefix )
-			lay-step
+			;lay-step JSR2
 			POP
 			#03 ;inl/state STA
-			#5b inline-put
-			#49 inline-put
-			#4d inline-put
-			#47 inline-put
-			#3a inline-put
-			#20 inline-put
+			#5b ;inline-put JSR2
+			#49 ;inline-put JSR2
+			#4d ;inline-put JSR2
+			#47 ;inline-put JSR2
+			#3a ;inline-put JSR2
+			#20 ;inline-put JSR2
 			JMP2r
 	&url-peek
 		( h at a word boundary: the ttp: lookahead opens a url span )
 		;lay/x LDA #00 EQU ?&u-bound
-		;inl/emp LDA md-bound ?&u-bound
+		;inl/emp LDA ;md-bound JSR2 ?&u-bound
 		!&buf-plain
 		&u-bound
-			lay-url-look ?&u-open
+			;lay-url-look JSR2 ?&u-open
 			!&buf-plain
 			&u-open
 				#05 ;inl/state STA
@@ -190,13 +190,13 @@
 				#01 ;inl/pending STA
 				!&url-keep
 	&buf-plain
-		inline-put
+		;inline-put JSR2
 		JMP2r
 	&buf-link
 		( the byte carries the link bit; the flush registers the
 		  hitbox against the pending target )
 		;lay/style LDA #08 ORA
-		inline-put-st
+		;inline-put-st JSR2
 		JMP2r
 
 ( b^ -- : a separator byte. Inside link labels and image placeholders
@@ -210,18 +210,18 @@
 	DUP #05 EQU ?&url-sep
 	( the state byte and the separator byte both drop )
 	POP POP
-	inline-flush
+	;inline-flush JSR2
 	JMP2r
 	&url-sep
 		POP POP
 		( the bare autolink ends at whitespace: mark the target )
 		#00 ;inl/state STA
 		#01 ;inl/pending STA
-		inline-flush
+		;inline-flush JSR2
 		JMP2r
 	&content
 		POP
-		inline-byte
+		;inline-byte JSR2
 		JMP2r
 	&drop
 		POP POP
@@ -229,7 +229,7 @@
 
 ( -- : end of line — flush the word and cancel any open label state )
 @inline-newline ( -- )
-	inline-flush
+	;inline-flush JSR2
 	#00 ;inl/state STA
 	#00 ;inl/em STA
 	#00 ;inl/emp STA
@@ -275,23 +275,23 @@
 	  next visual row before its cells or hitbox land )
 	;lay/x LDA ;lay/w LDA ADD
 	#00 SWP ;view/cols LDA2 LTH2 ?&wrap-ok
-	lay-row
+	;lay-row JSR2
 	#00 ;lay/x STA
 	&wrap-ok
 	( register the hitbox before the run when a target waits and the
-	  word carries link or image styling — the count-mode walks (page
+	  word carries link or image styling — the count-mode walks (;page JSR2
 	  estimation) never register: the paint pass owns the hitbox table )
 	;inl/pending LDA #00 EQU ?&emit
 	;lay/paint LDA2 #0000 EQU2 ?&clear
-	word-has-link ?&reg
+	;word-has-link JSR2 ?&reg
 	!&clear
 	&reg
 		;lay/x LDA #00 SWP
 		;lay/y LDA #00 SWP
 		;lay/w LDA #00 SWP
-		word-kind
+		;word-kind JSR2
 		;inl/tmp ;inl/tn LDA
-		link-add
+		;link-add JSR2
 	&clear
 		#00 ;inl/pending STA
 	&emit
@@ -306,9 +306,9 @@
 				;lay-word ;inl/i LDA #00 SWP ADD2 LDA
 				;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
 				( spans land in the search slice; plain cells paint direct )
-				lay-cell
+				;lay-cell JSR2
 				&adv
-				lay-cstep
+				;lay-cstep JSR2
 				;inl/i LDA INC ;inl/i STA
 				!&cells
 	&done

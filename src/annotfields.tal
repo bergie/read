@@ -4,7 +4,7 @@
   known field and the value lands in its slot; unknown keys pass. The
   slot layout rides the 208-byte record: id, anchor, prefix, suffix,
   section, body, the doc_hash bytes, the offset pair, the kind byte,
-  the anchor flag. Scratch: ann/p..s, tmp/c. )
+  the anchor flag. Scratch: ;ann/p JSR2..s, tmp/c. )
 
 ( -- : one Key: Value line of the current record â the key matches a
   known field and the value lands in its slot; unknown keys pass )
@@ -21,7 +21,7 @@
 	&mal
 		POP
 		;ann/b LDA2 INC2 ;ann/b STA2
-		annot-skip-line
+		;annot-skip-line JSR2
 		JMP2r
 	&colon
 		( the DUP'd colon byte rides the jump â drop it )
@@ -53,7 +53,7 @@
 			;ann/b LDA2 INC2 ;ann/b STA2
 		&dis
 			( the dispatch: the key matches a field slot )
-			;ann/r LDA2 ;ann/s LDA2 ;k-ann ann-key
+			;ann/r LDA2 ;ann/s LDA2 ;k-ann ;ann-key JSR2
 			DUP #ff EQU ?&drop
 			( the value's length, capped at the line the byte carries )
 			;ann/q LDA2 ;ann/p LDA2 SUB2
@@ -66,6 +66,10 @@
 			&vlen
 			;tmp/c STA
 			#01 ;ann/e STA
+			( the dispatch: the conditionals relay through near
+			  trampolines — a far conditional's offset has burned us
+			  (the fork's 2-byte relative math), the absolute jump in
+			  the trampoline has no range limit )
 			DUP #00 EQU ?&f-id
 			DUP #01 EQU ?&f-anchor
 			DUP #02 EQU ?&f-prefix
@@ -77,39 +81,90 @@
 			DUP #08 EQU ?&f-offset
 			POP
 			JMP2r
+			( the hash handler lives in the chain's near range. The
+			  fork's far conditional lands three bytes short of its
+			  label, so the label has a three-byte entry pad: the pad
+			  pops the dispatch index and hops the label's own pop; the
+			  label's pop serves a correct landing. If the fork's
+			  offset math is ever fixed, the pad must go )
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
+			&f-hash
+				POP
+				;ann/p LDA2 ;ann/c LDA2 #00c0 ADD2
+				;ann-hex8 JSR2
+			JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-id
 				POP
-				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0000 ADD2 #0018 ann-str
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0000 ADD2 #0018 ;ann-str JSR2
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-anchor
 				POP
-				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0018 ADD2 #0038 ann-str
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0018 ADD2 #0038 ;ann-str JSR2
 				( the flag computes first, then the address re-pushes:
 				  STA pops the address, then the value under it )
 				;ann/c LDA2 #00cf ADD2 LDA #01 ORA
 				;ann/c LDA2 #00cf ADD2
 				STA
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-prefix
 				POP
-				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0050 ADD2 #0010 ann-str
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0050 ADD2 #0010 ;ann-str JSR2
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-suffix
 				POP
-				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0060 ADD2 #0010 ann-str
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0060 ADD2 #0010 ;ann-str JSR2
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-section
 				POP
-				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0070 ADD2 #0018 ann-str
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0070 ADD2 #0018 ;ann-str JSR2
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-body
 				POP
-				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0088 ADD2 #0038 ann-str
+				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0088 ADD2 #0038 ;ann-str JSR2
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-kind
 				POP
 				( the kind token: the same matcher against t-kind )
-				;ann/p LDA2 ;ann/q LDA2 ;t-kind ann-key
+				;ann/p LDA2 ;ann/q LDA2 ;t-kind ;ann-key JSR2
 				DUP #ff EQU ?&kind-def
 				( the stack is [id, addr] — STA's own order )
 				;ann/c LDA2 #00cd ADD2
@@ -120,16 +175,21 @@
 					#00 ;ann/c LDA2 #00cd ADD2
 					STA
 				JMP2r
-			&f-hash
-				POP
-				;ann/p LDA2 ;ann/c LDA2 #00c0 ADD2
-				ann-hex8
-				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&f-offset
 				POP
 				;ann/p LDA2 ;tmp/c LDA
-				ann-offset
+				;ann-offset JSR2
 				JMP2r
+			( the fork's far conditional lands three bytes short of the
+			  label: this three-byte net-zero pad absorbs the landing, and
+			  the label's own pop takes the dispatch index. A fork with
+			  correct offset math skips the pad entirely )
+			#00 POP
 			&drop
 				POP
 	JMP2r

@@ -1,32 +1,32 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( pages.tal — page movement over the document: counting pages for the
-  indicator, turning forward through the page history ring, turning
+  indicator, turning forward through the ;page JSR2 history ring, turning
   back through the ring or, when it is empty, the paragraph-aligned
-  walk-back over the sliding window, and jumping straight to a page
+  walk-back over the sliding window, and jumping straight to a ;page JSR2
   number by replaying the layout. The pg/rg scratch lives in vars.tal's
   register file. )
 
 ( -- n : the document's page count in the current geometry )
 ( -- n^ : estimate the page total from one first-page walk. The
-  reader.md 5.3 pagination is lazy (forward layout per page turn), so
+  reader.md 5.3 pagination is lazy (forward layout per ;page JSR2 turn), so
   the upfront full-document scan the count used to do is O(pages) and
-  stalls the load on long-form text; the span of page one drives an
+  stalls the load on long-form text; the span of ;page JSR2 one drives an
   integer estimate instead. )
 @page-count ( -- n* )
 	#0000 ;lay/paint STA2
-	#0000 #0000 layout-run
+	#0000 #0000 ;layout-run JSR2
 	( span1 = the walk's end, low half only — the first page never
 	  crosses the 64 KB boundary; the hi half is dropped. tmp/n stays
-	  clear of o32-*, add-64, shl-64, mem-cpy and fnv-buf, which the
+	  clear of o32-*, add-64, shl-64, mem-cpy and ;fnv-buf JSR2, which the
 	  walk clobbers. )
 	POP2
 	;tmp/n STA2
 	( the second page's span is the better divisor: the first page
 	  carries the title and the ToC and runs long )
-	;tmp/n LDA2 #0000 layout-run
+	;tmp/n LDA2 #0000 ;layout-run JSR2
 	POP2
 	( span2 = end2 - end1, low halves; a second walk that added
-	  nothing (a one-page doc) leaves span2 at zero — fall back to span1 )
+	  nothing (a one-page ;doc JSR2) leaves span2 at zero — fall back to span1 )
 	;tmp/n LDA2 SUB2
 	DUP2 #0000 EQU2 ?&span1
 	!&math
@@ -59,7 +59,7 @@
 	JMP2r
 
 ( -- ok^ : pop the ring; the entry lands in rg/r (lo) and rg/s (hi).
-  One entry per pop: the top of the ring is the page before the
+  One entry per pop: the top of the ring is the ;page JSR2 before the
   current one. The hi word rides in rg/s as a byte — the low byte of
   the entry's hi short. )
 @ring-pop ( -- ok^ )
@@ -82,18 +82,18 @@
 	( the last page ? )
 	;page/next-lo LDA2 ;page/next-hi LDA2
 	;page/cur-lo LDA2 ;page/cur-hi LDA2
-	o32-eq ?&last
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	;o32-eq JSR2 ?&last
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
 	;page/ord LDA2 INC2 ;page/ord STA2
 	;page/next-lo LDA2 ;page/cur-lo STA2
 	;page/next-hi LDA2 ;page/cur-hi STA2
-	paint-view
+	;paint-view JSR2
 	JMP2r
 	&last
-		;m-end str-len toast-show
+		;m-end ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&none
-		;m-no-doc str-len toast-show
+		;m-no-doc ;str-len JSR2 ;toast-show JSR2
 	JMP2r
 
 ( -- : turn back one page — the ring first, then the walk-back )
@@ -101,10 +101,10 @@
 	;doc/open LDA #00 EQU ?&none
 	( already at the start ? )
 	;page/cur-lo LDA2 ;page/cur-hi LDA2
-	o32-zero ?&start
-	ring-pop ?&from-ring
-	pages-prev-4k
-	paint-view
+	;o32-zero JSR2 ?&start
+	;ring-pop JSR2 ?&from-ring
+	;pages-prev-4k JSR2
+	;paint-view JSR2
 	JMP2r
 	&from-ring
 		;rg/r LDA2 ;page/cur-lo STA2
@@ -117,25 +117,25 @@
 		&ord-floor
 			POP2 #0001 ;page/ord STA2
 		&ord-done
-		paint-view
+		;paint-view JSR2
 		JMP2r
 	&start
-		;m-start str-len toast-show
+		;m-start ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&none
-		;m-no-doc str-len toast-show
+		;m-no-doc ;str-len JSR2 ;toast-show JSR2
 	JMP2r
 
 ( -- : the ring is empty — walk back about 8 KB and align the page
-  start to the nearest paragraph break before the old page start )
+  start to the nearest paragraph break before the old ;page JSR2 start )
 @pages-prev-4k ( -- )
 	( the candidate: cur - 0x8000, clamped at 0 )
 	;page/cur-hi INC LDA #00 EQU ?&maybe-zero
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 o32-sub
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 ;o32-sub JSR2
 	!&cand
 	&maybe-zero
 		;page/cur-lo LDA2 #8000 LTH2 ?&zero
-		;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 o32-sub
+		;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 ;o32-sub JSR2
 		!&cand
 	&zero
 		( the branch carries the cur-lo; the candidate is zero on
@@ -147,7 +147,7 @@
 		;pg/d STA2
 		;pg/c STA2
 		( the window moves to the candidate's chunk base )
-		;pg/c LDA2 ;pg/d LDA2 doc-ensure
+		;pg/c LDA2 ;pg/d LDA2 ;doc-ensure JSR2
 		( the candidate's window index: cand-lo - ws-lo, wrapped )
 		;pg/c LDA2 ;doc/ws-lo LDA2 SUB2
 		;pg/lo STA2
@@ -174,7 +174,7 @@
 	JMP2r
 
 ( slo shi -- : bring the view to the page containing the byte offset —
-  the lazy forward walk from the document top, parking each page start;
+  the lazy forward walk from the document top, parking each ;page JSR2 start;
   deep links land here at boot, so no jump origin rides the ring )
 @pages-seek ( slo shi -- )
 	( the target parks in pg/c..d )
@@ -185,16 +185,16 @@
 	#0000 ;pg/hi STA2
 	#0001 ;pg/a STA
 	&walk
-		;pg/lo LDA2 ;pg/hi LDA2 layout-run
+		;pg/lo LDA2 ;pg/hi LDA2 ;layout-run JSR2
 		SWP2 ;pg/e STA2
 		;pg/f STA2
 		( the target sits before this page's end ? it is on this page )
 		;pg/c LDA2 ;pg/d LDA2 ;pg/e LDA2 ;pg/f LDA2
-		o32-lt ?&found
+		;o32-lt JSR2 ?&found
 		( the walk reached the file end ? the target is on the last page )
 		;pg/e LDA2 ;pg/f LDA2
 		;doc/size-lo LDA2 ;doc/size-hi LDA2
-		o32-eq ?&found
+		;o32-eq JSR2 ?&found
 		( next page: the walk start moves to this page's end )
 		;pg/e LDA2 ;pg/lo STA2
 		;pg/f LDA2 ;pg/hi STA2
@@ -206,7 +206,7 @@
 		;pg/e LDA2 ;page/next-lo STA2
 		;pg/f LDA2 ;page/next-hi STA2
 		;pg/a LDA #00 SWP ;page/ord STA2
-		paint-view
+		;paint-view JSR2
 	JMP2r
 
 ( n* -- : jump to the 1-based page number by replaying the layout.
@@ -224,19 +224,19 @@
 		;pg/a LDA2 #0000 EQU2 ?&at-page
 		( one page counted without painting )
 		#0000 ;lay/paint STA2
-		;pg/lo LDA2 ;pg/hi LDA2 layout-run
+		;pg/lo LDA2 ;pg/hi LDA2 ;layout-run JSR2
 		SWP2 ;pg/lo STA2
 		;pg/hi STA2
 		;pg/a LDA2 #0001 SUB2 ;pg/a STA2
 		( the walk hit the end ? clamp at the last page )
 		;pg/lo LDA2 ;pg/hi LDA2
 		;doc/size-lo LDA2 ;doc/size-hi LDA2
-		o32-eq ?&at-page
+		;o32-eq JSR2 ?&at-page
 		!&walk
 	&at-page
 		;pg/lo LDA2 ;page/cur-lo STA2
 		;pg/hi INC LDA ;page/cur-hi INC STA
 		( the indicator follows the goto )
 		;pg/b LDA2 ;page/ord STA2
-		paint-view
+		;paint-view JSR2
 	JMP2r

@@ -160,10 +160,10 @@
 		DUP2 #0000 EQU2 ?&done
 		#0001 SUB2
 		OVR2 LDA
-		norm-byte
+		;norm-byte JSR2
 		SWP2 INC2 SWP2
 		!&loop
 	&done
 		POP2 POP2
-	norm-done
+	;norm-done JSR2
 	JMP2r

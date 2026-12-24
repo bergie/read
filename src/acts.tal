@@ -39,11 +39,11 @@
 	JMP2r
 	&next
 		POP
-		pages-next
+		;pages-next JSR2
 		JMP2r
 	&prev
 		POP
-		pages-prev
+		;pages-prev JSR2
 		JMP2r
 	&quit
 		POP
@@ -52,96 +52,96 @@
 		  leaving either way )
 		;plumb-ret ;plumb-slug STA2
 		#0000 ;plumb-pathp STA2
-		plumb-send
+		;plumb-send JSR2
 		#80 .System/state DEO
 		JMP2r
 	&back
 		POP
-		docstack-pop ?&back-ok
-			;m-ds-empty str-len toast-show
+		;docstack-pop JSR2 ?&back-ok
+			;m-ds-empty ;str-len JSR2 ;toast-show JSR2
 			JMP2r
 		&back-ok
 			( the popped document reopens and seeks to the parked
 			  offset — the §5.1 cross-document return )
-			doc-load
+			;doc-load JSR2
 			;ds/o-lo LDA2 #00 ;ds/o-hi LDA
-			pages-seek
+			;pages-seek JSR2
 			JMP2r
 	&esc
 		POP
 		( highlight mode first: Esc clears the selection; outside it
-		  the focus and the toast clear )
+		  the focus and the ;toast JSR2 clear )
 		;hl/on LDA #00 EQU ?&esc-plain
 			#00 ;hl/on STA
-			paint-view
+			;paint-view JSR2
 			JMP2r
 		&esc-plain
 			#ff ;link/focus STA
 			#00 ;toast/n STA
-			paint-view
+			;paint-view JSR2
 			JMP2r
 	&hl-toggle
 		POP
 		;hl/on LDA #00 NEQ ?&hl-off
-			hl-enter
-			paint-view
+			;hl-enter JSR2
+			;paint-view JSR2
 			JMP2r
 		&hl-off
-			hl-esc
+			;hl-esc JSR2
 			JMP2r
 	&enter
 		POP
 		( highlight mode: Enter saves the selection as a highlight
 		  record — 5.7's Save; outside it the focus activates )
 		;hl/on LDA #00 EQU ?&ent-act
-			hl-capture
-			ann-w-compose ?&ent-ok
-				;m-noplumb str-len toast-show
+			;hl-capture JSR2
+			;ann-w-compose JSR2 ?&ent-ok
+				;m-noplumb ;str-len JSR2 ;toast-show JSR2
 				JMP2r
 			&ent-ok
 				#00 ;ann-w/kind STA
-				ann-w-fields
-				ann-w-save ?&ent-saved
-					;m-noplumb str-len toast-show
+				;ann-w-fields JSR2
+				;ann-w-save JSR2 ?&ent-saved
+					;m-noplumb ;str-len JSR2 ;toast-show JSR2
 					JMP2r
 				&ent-saved
 					#00 ;hl/on STA
-					;m-hl-saved str-len toast-show
+					;m-hl-saved ;str-len JSR2 ;toast-show JSR2
 					JMP2r
 		&ent-act
 			;link/focus LDA #ff NEQ ?&ent-act2
 			JMP2r
 		&ent-act2
-			;link/focus LDA link-activate
+			;link/focus LDA ;link-activate JSR2
 			JMP2r
 	&search
 		POP
-		prompt-open-search
+		;prompt-open-search JSR2
 		JMP2r
 	&links
 		POP
-		;m-links str-len toast-show
+		;m-links ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&info
 		POP
-		;m-info str-len toast-show
+		;m-info ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&toc
 		POP
 		( the drawer opens: the ToC scan, reader.md 5.4 )
-		toc-open
+		;toc-open JSR2
 		JMP2r
 	&goto
 		POP
-		prompt-open-goto
+		;prompt-open-goto JSR2
 		JMP2r
 	&help
 		POP
-		;m-help str-len toast-show
+		;m-help ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 	&plumb
 		POP
-		;m-plumb str-len toast-show
+		;m-plumb ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 
 ( b^ -- : controller buttons — the arrows page, or walk the
@@ -157,13 +157,13 @@
 	JMP2r
 	&hl-left
 		POP
-		#ff hl-walk
-		paint-view
+		#ff ;hl-walk JSR2
+		;paint-view JSR2
 		JMP2r
 	&hl-right
 		POP
-		#01 hl-walk
-		paint-view
+		#01 ;hl-walk JSR2
+		;paint-view JSR2
 		JMP2r
 	&page
 	DUP #10 AND ?&up
@@ -174,9 +174,9 @@
 	JMP2r
 	&up
 		POP
-		pages-prev
+		;pages-prev JSR2
 		JMP2r
 	&down
 		POP
-		pages-next
+		;pages-next JSR2
 	JMP2r

@@ -2,15 +2,15 @@
 ( toc-view.tal — the ToC drawer's painting, inversion scan and key dispatch )
 
 @toc-paint ( -- )
-	paint-clear
-	toc-inv-scan
+	;paint-clear JSR2
+	;toc-inv-scan JSR2
 	;toc/on LDA #02 EQU ?&scan-row
 	( the settled drawer: the title )
-	;view/x0 LDA2 ;view/y0 LDA2 #80 ;m-toc-title paint-str
+	;view/x0 LDA2 ;view/y0 LDA2 #80 ;m-toc-title ;paint-str JSR2
 	!&entries
 	&scan-row
 		( the progress rides the title row )
-		;view/x0 LDA2 ;view/y0 LDA2 #80 ;fmt-b paint-str
+		;view/x0 LDA2 ;view/y0 LDA2 #80 ;fmt-b ;paint-str JSR2
 	!&done
 	&entries
 	( the entries: the row = 2 + the index, the level indents the x )
@@ -21,7 +21,7 @@
 		&go
 		( the quick-select number: the entries are numbered 1-9 so
 		  pressing the number jumps — the visible numbering is the
-		  key's on-screen affordance, reader.md 5.4. The digit parks
+		  key's ;on-screen JSR2 affordance, reader.md 5.4. The digit parks
 		  in fmt-a, paint-str renders it, then the heading text shifts
 		  two cells right to make room. )
 		;toc/pi LDA INC #30 ADD ;fmt-a STA
@@ -41,21 +41,21 @@
 		;toc/ys LDA2
 		;toc/ps LDA
 		;fmt-a
-		paint-str
+		;paint-str JSR2
 		( the text at entry + 3, two cells right of the number column )
 		;toc/xs LDA2 #0002 ADD2
 		;toc/ys LDA2
 		;toc/ps LDA
 		;toc/pi LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		#0003 ADD2
-		paint-str
+		;paint-str JSR2
 		;toc/pi LDA INC ;toc/pi STA
 		!&ent
 	&done
 	JMP2r
 
 ( -- : the entry holding the page's start byte: the last entry at or
-  before page/cur, when any — the index parks in toc/inv, ff = none )
+  before page/cur, when any — the index parks in ;toc/inv JSR2, ff = none )
 @toc-inv-scan ( -- )
 	#ff ;toc/inv STA
 	#00 ;pc/k STA
@@ -69,7 +69,7 @@
 		INC2 LDA #00 SWP
 		;pc/k LDA #00 SWP #0024 MUL2 ;toc/ent ADD2
 		LDA #00 SWP
-		o32-lt ?&past
+		;o32-lt JSR2 ?&past
 		( the entry sits at or before the page's start: it holds )
 		;pc/k LDA ;toc/inv STA
 		;pc/k LDA INC ;pc/k STA
@@ -97,7 +97,7 @@
 	JMP2r
 	&dig
 		;toc/sel STA
-		toc-jump
+		;toc-jump JSR2
 		POP
 		JMP2r
 	&no-dig
@@ -109,35 +109,35 @@
 		JMP2r
 	&esc
 		POP
-		toc-close
+		;toc-close JSR2
 	JMP2r
 	&next-page
 		POP
 		;toc/page LDA INC ;toc/page STA
-		toc-scan-reset
-		toc-run
+		;toc-scan-reset JSR2
+		;toc-run JSR2
 	JMP2r
 	&prev-page
 		POP
 		;toc/page LDA DUP #00 EQU ?&done
 		#01 SUB
 		;toc/page STA
-		toc-scan-reset
-		toc-run
+		;toc-scan-reset JSR2
+		;toc-run JSR2
 	JMP2r
 	&jump
 		POP
-		toc-jump
+		;toc-jump JSR2
 	&done
 	JMP2r
 
 ( -- : jump to the cursor's entry: the origin rides the ring first so
   `b` returns to where the drawer was opened, the seek lands on the
-  heading's page, the drawer closes. Out-of-range cursor: no-op. )
+  heading's ;page JSR2, the drawer closes. Out-of-range cursor: no-op. )
 @toc-jump ( -- )
 	;toc/sel LDA ;toc/n LDA LTH #00 EQU ?&empty
 	( the origin rides the ring before the jump )
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 ring-push
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
 	( the entry's offset: the off-hi at +0 (the bits 8-15), the off-lo
 	  at +1 (the bits 0-7); the seek's pair: the slo = the offset's low
 	  word (the off-hi as the short's high byte, the off-lo as its low),
@@ -147,8 +147,8 @@
 	;tmp/e LDA2 LDA
 	;tmp/e LDA2 INC2 LDA
 	#0000
-	pages-seek
-	toc-close
+	;pages-seek JSR2
+	;toc-close JSR2
 	JMP2r
 	&empty
 	JMP2r

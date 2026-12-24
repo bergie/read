@@ -1,6 +1,6 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( resolve.tal — the 11.6 anchor resolution and the 11.5 gutter. The
-  fast path verifies a record whose doc_hash matches the open file and
+  fast ;path JSR2 verifies a record whose doc_hash matches the open file and
   whose offset sits inside the first window: the byte slice
   normalizes to the anchor's normalized form. The fallback searches
   the window's raw stream for a word start whose normalized slice
@@ -8,7 +8,7 @@
   prefix agrees (the suffix score lands with its slice). Records that
   match nothing flag unanchored and stay retained. Resolved records
   mark spans (byte offsets) whose gutter glyph rides the record's
-  kind. Scratch: ann/c, ann/i, ann/j and the norm buffers. )
+  kind. Scratch: ;ann/c JSR2, ann/i, ann/j and the norm buffers. )
 
 ( the 11.5 gutter glyph sheet: eight 8x8 tiles in kind order —
   highlight, comment, gloss, claim, contra, question, link, reply )
@@ -33,37 +33,38 @@
 		( no anchor: a document-level note skips resolution )
 		;ann/c LDA2 #00cf ADD2 LDA #01 AND #00 EQU ?&next
 		( the anchor normalizes once, for both paths )
-		;norm-a #50 norm-dst
-		;ann/c LDA2 #0018 ADD2 #0038 norm-from
+		;norm-a #50 ;norm-dst JSR2
+		;ann/c LDA2 #0018 ADD2 #0038 ;norm-from JSR2
 		;norm/n LDA ;tmp/h STA
 		( the fast path: doc_hash matches and the offset sits in the
-		  first window )
-		;ann/c LDA2 #00c0 ADD2 ann-hash-eq #00 EQU ?&fallback
-		;ann/c LDA2 #00ca ADD2 LDA2 #0000 EQU2 #00 EQU ?&fallback
+		  first window — the offset's presence reads the length byte:
+		  the start's high word is #0000 for any offset under 64 K )
+		;ann/c LDA2 #00c0 ADD2 ;ann-hash-eq JSR2 #00 EQU ?&fallback
+		;ann/c LDA2 #00cc ADD2 LDA #00 EQU ?&fallback
 		;ann/c LDA2 #00c8 ADD2 LDA2
 		;ann/c LDA2 #00cc ADD2 LDA #00 SWP
 		ADD2
 		;doc/wlen LDA2 GTH2 ?&fallback
 		( the slice normalizes and heads with the anchor )
-		;norm-buf #90 norm-dst
+		;norm-buf #90 ;norm-dst JSR2
 		;docwin ;ann/c LDA2 #00c8 ADD2 LDA2 ADD2
 		;ann/c LDA2 #00cc ADD2 LDA #00 SWP
-		norm-from
-		;norm-a ;norm-buf ;tmp/h LDA ann-head-eq ?&span
+		;norm-from JSR2
+		;norm-a ;norm-buf ;tmp/h LDA ;ann-head-eq JSR2 ?&span
 		!&fallback
 	&span
 		( the record's span: start, start+len, k = the record index )
 		;ann/c LDA2 #00c8 ADD2 LDA2
 		;ann/c LDA2 #00cc ADD2 LDA
 		;ann/ri LDA
-		annot-span
+		;annot-span JSR2
 		( the resolved flag )
 		;ann/c LDA2 #00cf ADD2 LDA #02 ORA
 			;ann/c LDA2 #00cf ADD2
 			STA
 		!&next
 	&fallback
-		annot-search
+		;annot-search JSR2
 	&next
 		;ann/ri LDA INC ;ann/ri STA
 		!&loop
@@ -120,7 +121,7 @@
 	#0000
 	;ann/p LDA2 ;tmp/i LDA #00 SWP ADD2
 	#0000
-	span-add
+	;span-add JSR2
 	( the spare bytes: the record index, then the waiting row —
 	  the value pushes first, the address second, STA's order; the
 	  index lands at entry+8, the waiting row at entry+9 )
@@ -175,7 +176,9 @@
 		#01 .Screen/sprite DEO
 		!&gnext
 	&skip
-		POP
+		( the DUP'd waiting-row short drops whole — a byte pop would
+		  leak its high half down the gutter loop )
+		POP2
 	&gnext
 		;tmp/i LDA INC ;tmp/i STA
 		!&gl

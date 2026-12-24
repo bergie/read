@@ -2,7 +2,7 @@
 ( util.tal — 32-bit byte-offset helpers, string helpers and the byte
   memory ops. Document byte offsets ride the stack as ( lo* hi* ) —
   the high short on top — and live in the register file as doc/ws-hi,
-  page/cur-hi etc. Leaf routines: mem-cpy takes tmp/e..g, callers must
+  page/cur-hi etc. Leaf routines: ;mem-cpy JSR2 takes tmp/e..g, callers must
   not hold those slots live. The number formatting lives in
   util-num.tal, the FNV-1a 64-bit hash (reader.md 11.3) and the 64-bit
   block primitives in util-hash.tal. )
@@ -115,7 +115,7 @@
 	JMP2r
 
 ( buf* n -- n* : parse n ASCII decimal digits — the argv/open-file
-  cursor and page values. No sign, no separators. )
+  cursor and ;page JSR2 values. No sign, no separators. )
 @dec-parse ( buf* n -- n* )
 	;tmp/g STA2 ( n )
 	;tmp/h STA2 ( buf )
@@ -135,7 +135,7 @@
 ( -- strings and numbers -- )
 
 ( s* -- s* n^ : NUL-terminated string length with the pointer
-  preserved, matching the toast-show ( str* len^ -- ) pattern. The
+  preserved, matching the ;toast-show JSR2 ( str* len^ -- ) pattern. The
   cursor and the count live in tmp/e..f so the byte compares never
   touch a short. )
 @str-len ( s* -- s* n^ )

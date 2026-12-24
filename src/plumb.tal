@@ -11,7 +11,7 @@
   [ NO PLUMB ] (E5 degrade). Inbound deep links arrive as argv and
   the host-written open file; main.tal consumes those.
 
-  Scratch discipline: mem-cpy parks in tmp/e..g and str-len in
+  Scratch discipline: ;mem-cpy JSR2 parks in tmp/e..g and ;str-len JSR2 in
   tmp/e..f, so the parked sizes ride in tmp/h and tmp/i — never
   across a call, only between them. )
 
@@ -23,17 +23,17 @@
 
 ( the outbound message: the slug and the optional path pointer are
   parked in plumb-slug/plumb-pathp (vars.tal) by the caller — stack
-  arguments through JSI proved fragile — then plumb-send runs )
+  arguments through JSI proved fragile — then ;plumb-send JSR2 runs )
 
 ( -- ok^ : send to:<slug> with the optional path key — the message
-  stages in spool-buf: to:<slug>\n[path:<path>\n]\n )
+  stages in spool-buf: to:<slug>\n[;path JSR2:<;path JSR2>\n]\n )
 @plumb-send ( -- ok^ )
 	( the "to:" header )
-	;plumb-to ;spool-buf #0003 mem-cpy
+	;plumb-to ;spool-buf #0003 ;mem-cpy JSR2
 	( the slug; str-len parks tmp/e..f, so the len rides in tmp/h )
-	;plumb-slug LDA2 str-len
+	;plumb-slug LDA2 ;str-len JSR2
 	;tmp/h STA
-	;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP mem-cpy
+	;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP ;mem-cpy JSR2
 	( the header-terminating newline at spool+3+len — the val pushes
 	  first, the addr second: STA's order )
 	#0a ;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP ADD2 STA
@@ -43,13 +43,13 @@
 	  mem-cpys never touch: tmp/f holds the parks' dst and dies )
 	;spool-buf #0003 ADD2 ;tmp/h LDA #00 SWP INC2 ADD2
 	;tmp/j STA2
-	;plumb-path-key ;tmp/j LDA2 #0005 mem-cpy
+	;plumb-path-key ;tmp/j LDA2 #0005 ;mem-cpy JSR2
 	( the path value; str-len preserves the pointer )
-	;plumb-pathp LDA2 str-len
+	;plumb-pathp LDA2 ;str-len JSR2
 	;tmp/i STA
 	;tmp/j LDA2 #0005 ADD2
 	;tmp/i LDA #00 SWP
-	mem-cpy
+	;mem-cpy JSR2
 	( the path value's newline, then the blank line's own )
 	#0a ;tmp/j LDA2 #0005 ADD2 ;tmp/i LDA #00 SWP ADD2 STA
 	#0a ;tmp/j LDA2 #0005 ADD2 ;tmp/i LDA #00 SWP INC2 ADD2 STA

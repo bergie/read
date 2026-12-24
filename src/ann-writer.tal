@@ -7,16 +7,21 @@
 	( the anchor: the selection's bytes normalize into hl-norm — the
 	  window address is docwin + (a - ws); ws is 0 in the first window
 	  and the selection never leaves it, so the offset adds directly )
-	;hl-norm #50 norm-dst
+	;hl-norm #50 ;norm-dst JSR2
 	;docwin ;hl/a-lo LDA2 ADD2
 	( the len: b - a )
 	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
-	norm-from
+	;norm-from JSR2
+	( the anchor's normalized stream terminates at its length — the
+	  stager reads to the NUL, and the prefix's normalize next reuses
+	  the machine )
+	;hl-norm ;hl/normn LDA #00 SWP ADD2
+	#00 SWP STA
 	;norm/n LDA ;hl/normn STA
 	( the prefix: 24 raw bytes before the selection, floored at the
-	  doc head — the window [a-24, a) normalizes, its length
+	  ;doc JSR2 head — the window [a-24, a) normalizes, its length
 	  min(24, a) decides the route before the pushes )
-	;norm-p #20 norm-dst
+	;norm-p #20 ;norm-dst JSR2
 	( a >= 24 ? the full window : the floor )
 	;hl/a-hi LDA #00 NEQ ?&pre-full
 	;hl/a-lo LDA #0024 LTH ?&pre-tiny
@@ -34,7 +39,7 @@
 		;docwin
 		;hl/a-lo LDA2
 	&pre-run
-		norm-from
+		;norm-from JSR2
 	JMP2r
 
 ( -- : compose the 11.4 record into the staging block — one field per
@@ -52,10 +57,10 @@
   to the existing sidecar text (or starts one). )
 @ann-w-compose ( -- ok^ )
 	( the id: fnv1a64 over the work URI + NUL + the normalized anchor )
-	fnv-reset
-	;s-work-uri #0013 fnv-buf
-	#00 fnv-byte
-	;hl-norm ;hl/normn LDA #00 SWP fnv-buf
+	;fnv-reset JSR2
+	;s-work-uri #0013 ;fnv-buf JSR2
+	#00 ;fnv-byte JSR2
+	;hl-norm ;hl/normn LDA #00 SWP ;fnv-buf JSR2
 	( the id bytes copy into the id cell: the shorts push
 	  value-first, then the address — the STA2 order )
 	;fnv #0006 ADD2 LDA2
@@ -75,8 +80,8 @@
 
 ( -- : stage the record fields into the rewrite staging — the
   recfile text lands as one field per line with the blank-line
-  separator, ready for the append. The composer runs after hl-capture,
-  with the kind index parked in ann-w/kind )
+  separator, ready for the append. The composer runs after ;hl-capture JSR2,
+  with the kind index parked in ;ann-w/kind JSR2 )
 @ann-w-fields ( -- )
 	( the staging pointer resets )
 	;ann-w-stage ;ann-w/buf STA2
@@ -84,62 +89,62 @@
 	( the fields write through the ann-w-field helper: the key and
 	  the value both NUL-terminated staging strings )
 	( id: h- + the 16 hex of the 8 id bytes )
-	;s-f-id ann-w-puts
+	;s-f-id ;ann-w-puts JSR2
 	( the id = the fnv's four words: one hex-store call per word,
 	  each to its own quadrant of the hex staging, len popped )
-	;ann-w/id LDA2 ;ann-w/hex hex-store POP2
-	;ann-w/id INC2 LDA2 ;ann-w/hex #0004 ADD2 hex-store POP2
-	;ann-w/id #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 hex-store POP2
-	;ann-w/id #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 hex-store POP2
-	;ann-w/hex ann-w-puts
-	ann-w-nl
+	;ann-w/id LDA2 ;ann-w/hex ;hex-store JSR2 POP2
+	;ann-w/id #0002 ADD2 LDA2 ;ann-w/hex #0004 ADD2 ;hex-store JSR2 POP2
+	;ann-w/id #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 ;hex-store JSR2 POP2
+	;ann-w/id #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 ;hex-store JSR2 POP2
+	;ann-w/hex ;ann-w-puts JSR2
+	;ann-w-nl JSR2
 	( created: the ISO-8601 stamp builds from the DateTime fields —
   the year rides as a short, the rest as bytes, each zero-padded )
-	;s-f-created ann-w-puts
-	.DateTime/year DEI2 ;fmt-a dec-store POP
-	;fmt-a ann-w-puts
-	;s-dash ann-w-puts
-	.DateTime/month DEI ;tmp/p ts-pad2
-	;tmp/p ann-w-puts
-	;s-dash ann-w-puts
-	.DateTime/day DEI ;tmp/p ts-pad2
-	;tmp/p ann-w-puts
-	;s-T ann-w-puts
-	.DateTime/hour DEI ;tmp/p ts-pad2
-	;tmp/p ann-w-puts
-	;s-colon ann-w-puts
-	.DateTime/minute DEI ;tmp/p ts-pad2
-	;tmp/p ann-w-puts
-	;s-colon ann-w-puts
-	.DateTime/second DEI ;tmp/p ts-pad2
-	;tmp/p ann-w-puts
-	;s-Z ann-w-puts
-	ann-w-nl
+	;s-f-created ;ann-w-puts JSR2
+	.DateTime/year DEI2 ;fmt-a ;dec-store JSR2 POP
+	;fmt-a ;ann-w-puts JSR2
+	;s-dash ;ann-w-puts JSR2
+	.DateTime/month DEI ;tmp/p ;ts-pad2 JSR2
+	;tmp/p ;ann-w-puts JSR2
+	;s-dash ;ann-w-puts JSR2
+	.DateTime/day DEI ;tmp/p ;ts-pad2 JSR2
+	;tmp/p ;ann-w-puts JSR2
+	;s-T ;ann-w-puts JSR2
+	.DateTime/hour DEI ;tmp/p ;ts-pad2 JSR2
+	;tmp/p ;ann-w-puts JSR2
+	;s-colon ;ann-w-puts JSR2
+	.DateTime/minute DEI ;tmp/p ;ts-pad2 JSR2
+	;tmp/p ;ann-w-puts JSR2
+	;s-colon ;ann-w-puts JSR2
+	.DateTime/second DEI ;tmp/p ;ts-pad2 JSR2
+	;tmp/p ;ann-w-puts JSR2
+	;s-Z ;ann-w-puts JSR2
+	;ann-w-nl JSR2
 	( offset: start,length — the selection's off32 pair as decimal )
-	;s-f-offset ann-w-puts
+	;s-f-offset ;ann-w-puts JSR2
 	( the start: dec-store into the fmt scratch, then copy )
-	;hl/a-lo LDA2 ;fmt-a dec-store POP
-	;fmt-a ann-w-puts
-	;s-comma ann-w-puts
+	;hl/a-lo LDA2 ;fmt-a ;dec-store JSR2 POP
+	;fmt-a ;ann-w-puts JSR2
+	;s-comma ;ann-w-puts JSR2
 	( the length: b - a )
 	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
-	;fmt-a dec-store POP
-	;fmt-a ann-w-puts
-	ann-w-nl
+	;fmt-a ;dec-store JSR2 POP
+	;fmt-a ;ann-w-puts JSR2
+	;ann-w-nl JSR2
 	( prefix: the normalized prefix from norm-p )
-	;s-f-prefix ann-w-puts
-	;norm-p ann-w-puts-n
-	ann-w-nl
+	;s-f-prefix ;ann-w-puts JSR2
+	;norm-p ;ann-w-norm JSR2
+	;ann-w-nl JSR2
 	( anchor: the normalized selection from hl-norm )
-	;s-f-anchor ann-w-puts
-	;hl-norm ann-w-puts-n
-	ann-w-nl
+	;s-f-anchor ;ann-w-puts JSR2
+	;hl-norm ;ann-w-puts JSR2
+	;ann-w-nl JSR2
 	( suffix: the normalized suffix — the selection's tail after the
-	  anchor, normalized: 24 bytes past the end, floored at the doc )
-	;s-f-suffix ann-w-puts
+	  anchor, normalized: 24 bytes past the end, floored at the ;doc JSR2 )
+	;s-f-suffix ;ann-w-puts JSR2
 	( the suffix normalizes into norm-buf: the tail after the end —
 	  the window address is docwin + b, floored at the document size )
-	;norm-buf #90 norm-dst
+	;norm-buf #90 ;norm-dst JSR2
 	( 24 bytes after the end, floored at the document size )
 	;doc/size-lo LDA2 ;hl/b-lo LDA2 SUB2 #0024 LTH2 ?&suf-clamp
 		;docwin ;hl/b-lo LDA2 ADD2
@@ -150,48 +155,64 @@
 		;docwin ;hl/b-lo LDA2 ADD2
 		;doc/size-lo LDA2 ;hl/b-lo LDA2 SUB2
 	&suf-norm
-		norm-from
-	;norm-buf ann-w-puts-n
-	ann-w-nl
-	( kind: the token from the table, walked to the ann-w/kind index )
-	;ann-w/buf LDA2 ;ann-w/kind LDA ann-w-kind
-	ann-w-nl
+		;norm-from JSR2
+	;norm-buf ;ann-w-norm JSR2
+	;ann-w-nl JSR2
+	( kind: the key, then the token from the table, walked to the
+	  ;ann-w/kind JSR2 index )
+	;s-f-kind ;ann-w-puts JSR2
+	;ann-w/buf LDA2 ;ann-w/kind LDA ;ann-w-kind JSR2
+	;ann-w-nl JSR2
 	( doc_hash: the open file's hash, 16 hex — four words, one
-	  hex-store call per word, each to its own quadrant )
-	;s-f-hash ann-w-puts
-	;doc/hash LDA2 ;ann-w/hex hex-store POP2
-	;doc/hash INC2 LDA2 ;ann-w/hex #0004 ADD2 hex-store POP2
-	;doc/hash #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 hex-store POP2
-	;doc/hash #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 hex-store POP2
-	;ann-w/hex ann-w-puts
-	ann-w-nl
+	  ;hex-store JSR2 call per word, each to its own quadrant )
+	;s-f-hash ;ann-w-puts JSR2
+	;doc/hash LDA2 ;ann-w/hex ;hex-store JSR2 POP2
+	;doc/hash #0002 ADD2 LDA2 ;ann-w/hex #0004 ADD2 ;hex-store JSR2 POP2
+	;doc/hash #0004 ADD2 LDA2 ;ann-w/hex #0008 ADD2 ;hex-store JSR2 POP2
+	;doc/hash #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 ;hex-store JSR2 POP2
+	;ann-w/hex ;ann-w-puts JSR2
+	;ann-w-nl JSR2
 	( body: empty for a pure highlight record — the composer's body
 	  editing lands with its slice, the field writes empty )
-	;s-f-body ann-w-puts
-	ann-w-nl
+	;s-f-body ;ann-w-puts JSR2
+	;ann-w-nl JSR2
 	( the blank line, then the staged length parks: buf - stage —
 	  the SUB2 result rides as a byte under the address )
-	ann-w-nl
+	;ann-w-nl JSR2
 	;ann-w/buf LDA2 ;ann-w-stage SUB2
 	;ann-w/n STA2
 	JMP2r
 
 ( s* -- : stage one NUL-terminated string, advancing the pointer )
 @ann-w-puts ( s* -- )
+	&loop
+		( the pointer lives on the working stack the whole loop: the
+		  DUP2 pairs it with the byte for the LDA, the byte parks on
+		  the return stack while the dest re-pushes, the store pops
+		  the byte back under its address, and the INC2 advances the
+		  pointer that never left )
+		DUP2 LDA
+		DUP #00 EQU ?&done
+		( the byte stays under the address: the addr pushes after —
+		  the STA pops the address from the top, then the value )
+		;ann-w/buf LDA2
+		STA
+		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
+		INC2
+		!&loop
+	&done
+		POP POP2
+	JMP2r
 
 @ts-pad2 ( b^ dst* -- )
-	( the tens: b/10 — the byte parks on the return stack while the
-	  dest re-pushes, then the value rides in under its address )
+	( the tens and the ones each push their digit char first, then
+	  the dest — the store pops the address from the top )
 	;tmp/p STA2
 	DUP #0a DIV #30 ADD
-	STH
 	;tmp/p LDA2
-	STHr
 	STA
 	( the ones: b - t*10 — the SUB consumes the original byte )
 	DUP #0a DIV #0a MUL SUB #30 ADD
-	STH
 	;tmp/p LDA2 INC2
-	STHr
 	STA
 	JMP2r

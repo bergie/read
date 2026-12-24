@@ -2,13 +2,13 @@
 ( annsearch.tal — the 11.6 anchor-search fallback: a word-start walk
   whose normalized slice heads with the anchor, scoring candidates
   against the record's normalized prefix; the first bare match waits
-  for a scored one. Runs over the open window. Scratch: ann/p..r,
+  for a scored one. Runs over the open window. Scratch: ;ann/p JSR2..r,
   tmp/e, tmp/h and the norm buffers. )
 
 @annot-search ( -- )
 	( the prefix normalizes once: the scored candidate's test )
-	;norm-p #20 norm-dst
-	;ann/c LDA2 #0050 ADD2 #0010 norm-from
+	;norm-p #20 ;norm-dst JSR2
+	;ann/c LDA2 #0050 ADD2 #0010 ;norm-from JSR2
 	;norm/n LDA ;tmp/e STA
 	#0000 ;ann/p STA2
 	#0000 ;ann/r STA2
@@ -20,22 +20,22 @@
 		( a word start: offset 0 or a non-alphanumeric before it )
 		;ann/p LDA2 #0000 EQU2 ?&cand
 		;docwin ;ann/p LDA2 #0001 SUB2 ADD2 LDA
-		ann-word-byte ?&cand
+		;ann-word-byte JSR2 ?&cand
 		!&adv
 	&cand
 		( the slice normalizes and heads with the anchor? )
-		;norm-buf #90 norm-dst
+		;norm-buf #90 ;norm-dst JSR2
 		;docwin ;ann/p LDA2 ADD2
 		;tmp/h LDA #00 SWP #0028 ADD2
-		norm-from
-		;norm-a ;norm-buf ;tmp/h LDA ann-head-eq #00 EQU ?&adv
+		;norm-from JSR2
+		;norm-a ;norm-buf ;tmp/h LDA ;ann-head-eq JSR2 #00 EQU ?&adv
 		( the prefix scores: the normalized tail before the candidate )
 		;tmp/e LDA #00 EQU ?&bare
 		;ann/p LDA2 #0000 EQU2 ?&bare
 		( the pre-normalize: the 24 raw bytes before the candidate,
 		  floored at the window start — the compare consumes both
 		  shorts, so each branch recomputes what it keeps )
-		;norm-buf #20 norm-dst
+		;norm-buf #20 ;norm-dst JSR2
 		;ann/p LDA2 #0024 SUB2
 		;docwin LTH2 ?&pre-clamp
 			( the floor: start = candidate minus 24, length 24 )
@@ -47,13 +47,13 @@
 			;docwin
 			;ann/p LDA2 ;docwin SUB2
 		&pre-len
-			norm-from
+			;norm-from JSR2
 			( the pre's normalized form must reach the prefix's length )
 			;norm/n LDA ;tmp/e LDA LTH ?&bare
 			;norm-p
 			;norm-buf ;norm/n LDA ;tmp/e LDA SUB #00 SWP ADD2
 			;tmp/e LDA
-			ann-head-eq ?&scored
+			;ann-head-eq JSR2 ?&scored
 			!&bare
 	&bare
 		( the first bare match waits for a scored one )
@@ -76,7 +76,7 @@
 		;ann/r LDA2
 		;tmp/h LDA
 		;ann/ri LDA
-		annot-span
+		;annot-span JSR2
 		( the resolved flag )
 		;ann/c LDA2 #00cf ADD2 LDA #02 ORA
 			;ann/c LDA2 #00cf ADD2

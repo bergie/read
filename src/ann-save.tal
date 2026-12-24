@@ -2,29 +2,13 @@
 ( ann-save.tal — the annotation record's save: the staged record
   appends to the sidecar text, or starts one, reader.md 6 )
 
-	&loop
-		( the pointer lives on the working stack the whole loop: the
-		  DUP2 pairs it with the byte for the LDA, the byte parks on
-		  the return stack while the dest re-pushes, the store pops
-		  the byte back under its address, and the INC2 advances the
-		  pointer that never left )
-		DUP2 LDA
-		DUP #00 EQU ?&done
-		( the byte stays under the address: the addr pushes after —
-		  the STA pops the address from the top, then the value )
-		;ann-w/buf LDA2
-		STA
-		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
-		INC2
-		!&loop
-	&done
-		POP POP2
-	JMP2r
-
-( s* -- : the same stage — the value strings drop their NUL
-	  exactly like the keys do, so the one routine serves both )
-@ann-w-puts-n ( s* -- )
-	ann-w-puts
+( buf* -- : NUL-terminate the normalized stream at its length,
+  then stage it — ;norm-from JSR2 leaves no terminator, so a raw stage
+  would run into the buffer's stale tail )
+@ann-w-norm ( buf* -- )
+	DUP2 ;norm/n LDA #00 SWP ADD2
+	#00 SWP STA
+	;ann-w-puts JSR2
 	JMP2r
 
 ( -- : one newline byte into the staging block )
@@ -58,14 +42,13 @@
 			;tmp/c LDA #01 SUB ;tmp/c STA
 			!&skip
 	&stage
-		( the token stages byte by byte to its NUL — the byte parks
-		  on the return stack while the dest re-pushes )
+		( the token stages byte by byte to its NUL — each byte pushes
+		  first, then the dest; the store pops the address from the
+		  top )
 		&cp
 			;ann/g LDA2 LDA
 			DUP #00 EQU ?&cp-done
-			STH
 			;tmp/h LDA2
-			STHr
 			STA
 			;tmp/h LDA2 INC2 ;tmp/h STA2
 			;ann/g LDA2 INC2 ;ann/g STA2
@@ -85,9 +68,9 @@
   span paints without a reopen )
 @ann-w-save ( -- ok^ )
 	( the sidecar path builds into spool-buf: the mirrored user path )
-	;s-ann-dir ;spool-buf #0010 mem-cpy
-	;path-buf ;spool-buf #0010 ADD2 ;path/len LDA2 mem-cpy
-	;s-rec-ext ;spool-buf #0010 ADD2 ;path/len LDA2 ADD2 #0004 mem-cpy
+	;s-ann-dir ;spool-buf #0010 ;mem-cpy JSR2
+	;path-buf ;spool-buf #0010 ADD2 ;path/len LDA2 ;mem-cpy JSR2
+	;s-rec-ext ;spool-buf #0010 ADD2 ;path/len LDA2 ADD2 #0004 ;mem-cpy JSR2
 	( the stage: the existing sidecar text, or a fresh header —
 	  the buffer address pushes once, right before the read call )
 	#0600 .File1/length DEO2
@@ -97,22 +80,23 @@
 	( zero bytes ? the fresh header stages )
 	DUP2 #0000 EQU2 ?&fresh
 	( the append cursor = the end of the read text; park it in
-	  ann-w/lo — the mem-cpy clobbers tmp/g, so the save keeps its
+	  ;ann-w/lo JSR2 — the ;mem-cpy JSR2 clobbers tmp/g, so the save keeps its
 	  own cell — then NUL-terminate the scan position )
 	;ann-stage ADD2 ;ann-w/lo STA2
 	#00 ;ann-w/lo LDA2 STA
 	!&append
 	&fresh
 		POP2
-		( the fresh header: the descriptor, work, author, blank line
-		  — the length rides as the short mem-cpy pops )
-		;s-header ;ann-stage #00 ;s-header-len LDA mem-cpy
-		#00 ;s-header-len LDA
+		( the fresh header: the descriptor, work, blank line — the
+		  38-byte copy length is an inline literal; a data cell would
+		  assemble its bytes as LIT instructions, not raw data )
+		;s-header ;ann-stage #0026 ;mem-cpy JSR2
+		#0026
 		;ann-stage ADD2
 		;ann-w/lo STA2
 	&append
 	( the composed record appends at the cursor )
-	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA2 mem-cpy
+	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA2 ;mem-cpy JSR2
 	( the cursor advances past the record, then the write total =
 	  the cursor minus the stage )
 	;ann-w/lo LDA2 ;ann-w/n LDA2 ADD2 ;ann-w/lo STA2
@@ -123,17 +107,17 @@
 	.File1/success DEI2
 	#0000 GTH2
 	( the parse and resolve re-run on the fresh staging — the byte
-	  count parks in ann/d, then the table rebuilds from ann-stage )
+	  count parks in ;ann/d JSR2, then the table rebuilds from ann-stage )
 	#00 ;ann/n STA
 	#00 ;ann/hd STA
 	;ann-stage ;ann/b STA2
 	;ann-w/n LDA2 ;ann/d STA2
 	#00 ;ann/e STA
 	;annots ;ann/c STA2
-	#00 annot-parse
+	#00 ;annot-parse JSR2
 	#00 ;ann/ri STA
-	annot-resolve
-	paint-view
+	;annot-resolve JSR2
+	;paint-view JSR2
 	JMP2r
 
 ( -- : the selection end extends through the word it touches — the

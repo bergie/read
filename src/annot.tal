@@ -5,7 +5,7 @@
   for the user layer, sys/margin/<relative-path>.rec for agent
   marginalia â into the staging block and parses them into the fixed
   record table. The host's shared marginalia scan (11.2's fallback
-  binding) lands with its own slice. Scratch: ann/b, ann/c, ann/d,
+  binding) lands with its own slice. Scratch: ;ann/b JSR2, ann/c, ann/d,
   ann/e, ann/p..s across the parse; nothing else may hold them. )
 
 @s-ann-dir "sys/annotations/
@@ -19,29 +19,29 @@
 	( the dir length rides as one byte — a short here would
 	  feed the length's high byte to the byte pop and the copy
 	  runs with zero )
-	;s-ann-dir #10 annot-read
+	;s-ann-dir #10 ;annot-read JSR2
 	#0000 EQU2 ?&margin
-	#00 annot-parse
+	#00 ;annot-parse JSR2
 	&margin
-		;s-margin-dir #0c annot-read
+		;s-margin-dir #0c ;annot-read JSR2
 		#0000 EQU2 ?&done
-		#01 annot-parse
+		#01 ;annot-parse JSR2
 	&done
 	JMP2r
 
 ( dir* len^ -- n* : build dir + relative-path + .rec into spool-buf,
   read the sidecar into the staging block, park the byte count in
-  ann/d and return it )
+  ;ann/d JSR2 and return it )
 @annot-read ( dir* len^ -- n* )
 	;ann/h STA
 	;ann/g STA2
 	( the directory part )
-	;ann/g LDA2 ;spool-buf ;ann/h LDA #00 SWP mem-cpy
+	;ann/g LDA2 ;spool-buf ;ann/h LDA #00 SWP ;mem-cpy JSR2
 	( the open document's relative path )
-	;path-buf ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 mem-cpy
+	;path-buf ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ;mem-cpy JSR2
 	( the .rec tail, then its NUL )
 	;s-rec-ext ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ADD2
-	#0004 mem-cpy
+	#0004 ;mem-cpy JSR2
 	#00 ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ADD2
 	#0004 ADD2
 	STA
@@ -70,7 +70,7 @@
 		DUP #23 EQU ?&skip
 		DUP #25 EQU ?&skip
 		POP
-		annot-field
+		;annot-field JSR2
 		!&walk
 	&eof-b
 		( the NUL byte rides the jump â drop it )
@@ -78,15 +78,15 @@
 		!&eof
 	&blank
 		POP
-		annot-rec-end
+		;annot-rec-end JSR2
 		;ann/b LDA2 INC2 ;ann/b STA2
 		!&walk
 	&skip
 		POP
-		annot-skip-line
+		;annot-skip-line JSR2
 		!&walk
 	&eof
-		annot-rec-end
+		;annot-rec-end JSR2
 	JMP2r
 
 ( -- : advance past a whole line, newline included )

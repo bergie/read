@@ -2,8 +2,8 @@
 ( recfile.tal — the Volvelle recfile primitives the annotation sidecar
   parser rides on (file_formats.md 4.2): one field per physical line,
   Key: Value, blank-line record separators. The helpers park their
-  scratch in ann/g, ann/h and tmp/a..d; tmp/e..f stay clear of
-  str-len, and no helper here calls mem-cpy. )
+  scratch in ;ann/g JSR2, ann/h and tmp/a..d; tmp/e..f stay clear of
+  ;str-len JSR2, and no helper here calls ;mem-cpy JSR2. )
 
 ( the annotation field keys, in dispatch order )
 @k-ann "id 00 "anchor 00 "prefix 00 "suffix 00 "section 00 "body 00 "kind 00 "doc_hash 00 "offset 00 00
@@ -12,7 +12,7 @@
 @t-kind "highlight 00 "comment 00 "gloss 00 "claim 00 "contra 00 "question 00 "link 00 "reply 00 00
 
 ( ks* ke* tbl* -- i^|ff : the token id whose bytes match the key,
-  ff when nothing does; the caller picks the table — k-ann for field
+  ff when nothing does; the caller picks the table — ;k-ann JSR2 for field
   keys, t-kind for the kind tokens. The cursor walks the table token
   by token (each ends at its NUL); the index rides in tmp/e. )
 @ann-key ( ks* ke* tbl* -- i^|ff )
@@ -39,7 +39,7 @@
 			;tmp/d LDA ;tmp/c LDA NEQ ?&next
 			( the bytes match? )
 			;tmp/a LDA2 ;ann/g LDA2 ;tmp/c LDA #00 SWP
-			mem-eq ?&hit
+			;mem-eq JSR2 ?&hit
 			!&next
 		&hit
 			;tmp/e LDA
@@ -97,10 +97,10 @@
 		;tmp/e STA2
 		( the high nibble at src[2i] )
 		;tmp/a LDA2 ;tmp/e LDA2 ADD2 LDA
-		hex-nib #10 MUL
+		;hex-nib JSR2 #10 MUL
 		( the low nibble at src[2i+1] )
 		;tmp/a LDA2 ;tmp/e LDA2 INC2 ADD2 LDA
-		hex-nib ORA
+		;hex-nib JSR2 ORA
 		( dst[i] )
 		;tmp/d LDA2 ;tmp/b LDA #00 SWP ADD2
 		STA
@@ -112,7 +112,7 @@
 ( val* vlen -- : parse the offset field's start,length — a decimal
   start into the record's off32 lo half (v1 caps at five digits, so
   offsets reach 65535) and a decimal length byte; the record base
-  parks in ann/c )
+  parks in ;ann/c JSR2 )
 @ann-offset ( val* vlen -- )
 	;tmp/b STA
 	;tmp/a STA2
@@ -131,8 +131,8 @@
 		POP
 	&d2
 		( the start: the digits before the comma or the end — the
-		  count rides as the short dec-parse parks )
-		;tmp/a LDA2 ;tmp/d LDA #00 SWP dec-parse
+		  count rides as the short ;dec-parse JSR2 parks )
+		;tmp/a LDA2 ;tmp/d LDA #00 SWP ;dec-parse JSR2
 		;ann/c LDA2 #00c8 ADD2
 		STA2
 		#0000 ;ann/c LDA2 #00ca ADD2
@@ -152,7 +152,7 @@
 			( the digits after the comma )
 			;tmp/a LDA2 ;tmp/d LDA #00 SWP INC2 ADD2
 			SWP2
-			dec-parse
+			;dec-parse JSR2
 			( the value's high byte drops: the length stores as one )
 			NIP
 			;ann/c LDA2 #00cc ADD2
