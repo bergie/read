@@ -157,12 +157,12 @@
 	JMP2r
 	&hl-left
 		POP
-		#ff ;hl-walk JSR2
+		#ff ;hl-cursor JSR2
 		;paint-view JSR2
 		JMP2r
 	&hl-right
 		POP
-		#01 ;hl-walk JSR2
+		#01 ;hl-cursor JSR2
 		;paint-view JSR2
 		JMP2r
 	&page

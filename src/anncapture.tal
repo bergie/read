@@ -36,11 +36,14 @@
   word of the ;page JSR2: a = b = the ;page JSR2's first word's extent )
 @hl-enter ( -- )
 	#01 ;hl/on STA
-	( the selection starts collapsed at the page start )
-	;page/cur-lo LDA2 ;hl/a-lo STA2
-	;page/cur-hi LDA ;hl/a-hi STA
-	;page/cur-lo LDA2 ;hl/b-lo STA2
-	;page/cur-hi LDA ;hl/b-hi STA
+	( the selection collapses to the page's first cell: the anchor
+	  and the cursor both park there, the span derives empty and the
+	  cursor cell itself stays visible )
+	;page/cur-lo LDA2 ;hl/m-lo STA2
+	;page/cur-hi LDA ;hl/m-hi STA
+	;page/cur-lo LDA2 ;hl/k-lo STA2
+	;page/cur-hi LDA ;hl/k-hi STA
+	;hl-span JSR2
 	;m-hl-on ;str-len JSR2 ;toast-show JSR2
 	JMP2r
 
@@ -51,48 +54,53 @@
 	;paint-view JSR2
 	JMP2r
 
-( dir^ -- : walk the selection by one word — dir 1 forward, ff
-  backward. The walk reads the window through ;doc-peek JSR2: a word is a
-  run of letters or digits, the separators skip between words )
-@hl-walk ( dir^ -- )
+( dir^ -- : the selection's cursor steps one byte — dir 1 forward,
+  ff backward — and the sorted span re-derives from the anchor and
+  the cursor. The visual-mode model: the anchor stays, the cursor
+  moves, the render and the capture read the sorted extents )
+@hl-cursor ( dir^ -- )
 	#01 NEQ ?&back
-	( forward: skip separators, then take the word run — each
-	  compare DUPs the byte so the next still has it )
-	&fwd-skip
-		;hl-end-byte JSR2
-		DUP #00 EQU ?&fwd-done
-		DUP #20 EQU ?&fwd-sep
-		DUP #0a EQU ?&fwd-sep
-		DUP #23 EQU ?&fwd-sep
-		DUP #3e EQU ?&fwd-sep
-		( the last compare's byte drops: the word run consumes it )
-		POP
-		;hl-end-word JSR2
-		!&fwd-done
-		&fwd-sep POP
-		;hl-end-adv JSR2
-		!&fwd-skip
-	&fwd-done
+		;hl-k-adv JSR2
 		JMP2r
 	&back
-	( backward: step over the separator run, then the word run )
-	&bwd-sep
-		;hl-start-byte JSR2
-		DUP #00 EQU ?&bwd-done
-		DUP #20 EQU ?&bwd-sep2
-		DUP #0a EQU ?&bwd-sep2
-		DUP #23 EQU ?&bwd-sep2
-		DUP #3e EQU ?&bwd-sep2
-		( the last compare's byte drops: the word run consumes it )
-		POP
-		;hl-start-word JSR2
-		!&bwd-done
-		&bwd-sep2 POP
-		;hl-start-dec JSR2
-		!&bwd-sep
-	&bwd-done
-		POP
+		;hl-k-dec JSR2
+	JMP2r
+
+( -- : the cursor steps forward one byte, the span re-derives )
+@hl-k-adv ( -- )
+	;hl/k-lo LDA2 #00 ;hl/k-hi LDA #0001 ;o32-add JSR2
+	;hl/k-hi STA2 ;hl/k-lo STA2
+	;hl-span JSR2
+	JMP2r
+
+( -- : the cursor steps back one byte; at the document head it stays )
+@hl-k-dec ( -- )
+	;hl/k-lo LDA2 #0000 EQU2
+	;hl/k-hi LDA #00 EQU AND ?&done
+	;hl/k-lo LDA2 ;hl/k-hi LDA #00 SWP #0001 ;o32-sub JSR2
+	;hl/k-hi STA2 ;hl/k-lo STA2
 	&done
+	;hl-span JSR2
+	JMP2r
+
+( -- : derive the sorted extents from the anchor and the cursor —
+  the render and the capture read these, never m/k directly )
+@hl-span ( -- )
+	;hl/k-lo LDA2 #00 ;hl/k-hi LDA
+	;hl/m-lo LDA2 #00 ;hl/m-hi LDA
+	;o32-lt JSR2
+	#00 EQU ?&fwd
+	( the cursor sits behind the anchor: the span [k, m) )
+	;hl/k-lo LDA2 ;hl/a-lo STA2
+	;hl/k-hi LDA ;hl/a-hi STA
+	;hl/m-lo LDA2 ;hl/b-lo STA2
+	;hl/m-hi LDA ;hl/b-hi STA
+	JMP2r
+	&fwd
+		;hl/m-lo LDA2 ;hl/a-lo STA2
+		;hl/m-hi LDA ;hl/a-hi STA
+		;hl/k-lo LDA2 ;hl/b-lo STA2
+		;hl/k-hi LDA ;hl/b-hi STA
 	JMP2r
 
 ( -- b^ : the byte at the selection's end, 0 past the document )
@@ -102,70 +110,14 @@
 	JMP2r
 
 ( -- b^ : the byte just before the selection's start, 0 at the start )
-@hl-start-byte ( -- b^ )
-	( a == 0 ? the document head )
-	;hl/a-lo LDA2 #0000 EQU2
-	;hl/a-hi LDA #00 EQU AND ?&head
-	( the byte at a-1: dec the pair, peek, re-encode )
-	;hl-start-dec JSR2
-	;hl/a-lo LDA2 #00 ;hl/a-hi LDA
-	;doc-peek JSR2
-	;tmp/g STA
-	;hl-start-inc JSR2
-	;tmp/g LDA
-	JMP2r
-	&head
-		#00
-	JMP2r
-
 ( -- : the selection end advances one byte — the 32-bit add
   computes the carry )
-@hl-end-adv ( -- )
-	;hl/b-lo LDA2 #00 ;hl/b-hi LDA #0001 ;o32-add JSR2
-	;hl/b-hi STA2 ;hl/b-lo STA2
-	JMP2r
-
 ( -- : the selection start advances one byte — the hi byte pushes
   as the short the 32-bit add pops )
-@hl-start-inc ( -- )
-	;hl/a-lo LDA2 #00 ;hl/a-hi LDA #0001 ;o32-add JSR2
-	;hl/a-hi STA2 ;hl/a-lo STA2
-	JMP2r
-
 ( -- : the selection start steps back one byte — at 0 it stays )
-@hl-start-dec ( -- )
-	( a == 0 ? nothing to step back to )
-	;hl/a-lo LDA2 #0000 EQU2
-	;hl/a-hi LDA #00 EQU AND ?&s-done
-	;hl/a-lo LDA2 ;hl/a-hi LDA #00 SWP #0001 ;o32-sub JSR2
-	;hl/a-hi STA2 ;hl/a-lo STA2
-	&s-done
-	JMP2r
-
 ( -- b^ : the byte at the selection's start )
-@hl-start-cur ( -- b^ )
-	;hl/a-lo LDA2 #00 ;hl/a-hi LDA
-	;doc-peek JSR2
-	JMP2r
-
 ( -- b^ : the byte at the selection's end, 0 past the document —
   the walk-lookahead used by the forward separator skip )
-@hl-end-next ( -- b^ )
-	( the end + 1 byte, the same dec/peek/re-encode dance )
-	;hl-end-adv JSR2
-	;hl-end-byte JSR2
-	;tmp/g STA
-	( the end steps back )
-	;hl/b-lo LDA2 #0000 EQU2 #00 EQU ?&e-borrow
-	;hl/b-lo LDA2 #0001 SUB2 ;hl/b-lo STA2
-	!&e-done
-	&e-borrow
-		;hl/b-hi LDA #01 SUB ;hl/b-hi STA
-		#ffff ;hl/b-lo STA2
-	&e-done
-	;tmp/g LDA
-	JMP2r
-
 ( -- : capture the selection into the composer — the anchor
   normalizes into hl-norm, the prefix normalizes into norm-p, and the
   deterministic id hashes (11.3): id = h- + fnv1a64(work-uri + 00 +
@@ -173,30 +125,32 @@
   work:<author-slug>/<title-slug> until the ledger slice reads the
   provenance Work-URI key. )
 
-@hl-end-word ( -- )
-	&loop
-		;hl-end-byte JSR2
-		DUP #00 EQU ?&done
-		DUP #20 EQU ?&done
-		DUP #0a EQU ?&done
-		POP
-		;hl-end-adv JSR2
-		!&loop
-	&done
-		POP
-	JMP2r
-
 ( -- : the selection's start retracts through the word it touches —
   the walk steps back while the previous byte is a letter or a digit )
-@hl-start-word ( -- )
-	&loop
-		;hl-start-byte JSR2
-		DUP #00 EQU ?&done
-		DUP #20 EQU ?&done
-		DUP #0a EQU ?&done
-		POP
-		;hl-start-dec JSR2
-		!&loop
-	&done
-		POP
-	JMP2r
+( the size-neutral probe pad: the fork's label-recording lag is
+  position-dependent — this holds the rom layout while the model
+  lands )
+
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP

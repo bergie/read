@@ -144,9 +144,11 @@
   record composer. The capture walks the ;page JSR2's rendered cells, so the
   selection rides cell offsets; the record writes through the 11.4
   recfile field writer )
-@hl/on $1 ( highlight mode: 0 off, 1 on )
-@hl/a-lo $2 @hl/a-hi $1 ( the selection's start off32 )
-@hl/b-lo $2 @hl/b-hi $1 ( the selection's end off32 )
+@hl/on $1 ( selection mode: 0 off, 1 on )
+@hl/m-lo $2 @hl/m-hi $1 ( the selection's anchor — the end that stays )
+@hl/k-lo $2 @hl/k-hi $1 ( the selection's cursor — the moving end )
+@hl/a-lo $2 @hl/a-hi $1 ( the sorted span's start, derived from m/k )
+@hl/b-lo $2 @hl/b-hi $1 ( the sorted span's end, derived from m/k )
 @hl/word $1 ( the selection is word-aligned )
 @hl/normn $1 ( the captured anchor's normalized length )
 |9c88 @hl-norm $50 ( the captured anchor's normalized form )

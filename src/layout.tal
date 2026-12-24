@@ -164,10 +164,15 @@
 		STA
 	&paint
 	( the 5.7 highlight capture: a cell inside the live selection
-	  paints inverted — the extents live in hl/a..b, walked by word )
+	  paints inverted — the extents are hl/a..b, the sorted span; the
+	  cursor cell itself inverts too, so a collapsed selection still
+	  shows the cursor )
 	;hl/on LDA #00 EQU ?&no-hl
 	;lay/clo LDA2 ;hl/a-lo LDA2 LTH2 ?&no-hl
 	;hl/b-lo LDA2 ;lay/clo LDA2 LTH2 ?&no-hl
+	;lay/clo LDA2 ;hl/k-lo LDA2 EQU2 ?&inv
+	;hl/b-lo LDA2 ;lay/clo LDA2 EQU2 ?&no-hl
+	&inv
 	;lay/buf-st LDA #80 ORA ;lay/buf-st STA
 	&no-hl
 	( absolute cell coords: the content offset rides in )
