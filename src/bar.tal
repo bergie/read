@@ -24,62 +24,35 @@
 	;hl/on LDA ?&hl
 	;cat-doc
 	JMP2r
+	( the branch labels carry the three-byte net-zero landing pad: the
+	  fork's label recording lags the emission after a conditional, so
+	  each dispatch lands three bytes early on the pad )
+	#00 POP
 	&prompt
 		;cat-prompt
 		JMP2r
+	#00 POP
 	&walk
 		( mid-walk the drawer answers only Esc )
 		;cat-walk
 		JMP2r
+	#00 POP
 	&toc
 		;cat-toc
 		JMP2r
+	#00 POP
 	&hl
 		;cat-hl
 	JMP2r
 
 @bar-draw ( -- )
-	( the active category, parked; n = ( the length byte - 1 ) / 6 )
+	( the category resolves at draw time from the view state, then the
+	  toolkit menubar renders it: the entry's key glyph, a space, then
+	  the verb label -- the same letters the user presses )
 	;bar-cat JSR2
-	;bar/cat STA2
-	;bar/cat LDA2 LDA #01 SUB #06 DIV ;bar/n STA
-	( the bar's row: the view's bottom cell row )
-	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2 ;bar/y STA2
-	#0001 ;bar/x STA2
-	#00 ;bar/di STA
-	&loop
-		;bar/di LDA ;bar/n LDA LTH ?&body
-		JMP2r
-	&body
-		( ent* = cat + 3 + di * 6 -- the multiply first, then the
-		  category pointer's ADD2 )
-		;bar/di LDA #00 SWP #0006 MUL2
-		;bar/cat LDA2 ADD2 #0003 ADD2
-		;bar/ent STA2
-		( the label = a pointer at ent+4; load it )
-		;bar/ent LDA2 #0004 ADD2 LDA2 ;bar/lbl STA2
-		( its length, parked in bar/ln -- str-len leaves the pointer
-		  above the count, so park the count first )
-		;bar/lbl LDA2
-		;str-len JSR2
-		;bar/ln STA
-		POP2
-		( fmt-b: the key glyph, a space, NUL )
-		;bar/ent LDA2 INC2 LDA ;fmt-b STA
-		#20 ;fmt-b INC2 STA
-		#00 ;fmt-b INC2 INC2 STA
-		( the key glyph at the current cell )
-		;bar/x LDA2 ;bar/y LDA2 #00 ;fmt-b ;paint-str JSR2
-		( the label right after )
-		;bar/x LDA2 #0002 ADD2
-		;bar/y LDA2 #00
-		;bar/lbl LDA2
-		;paint-str JSR2
-		( x += 2 + ln + 1 gap )
-		;bar/x LDA2
-		#0002 ADD2
-		;bar/ln LDA #00 SWP ADD2
-		#0001 ADD2
-		;bar/x STA2
-		;bar/di LDA INC ;bar/di STA
-		!&loop
+	;menubar/set-cat JSR2
+	;menubar/draw JSR2
+	( the menubar draws with auto 0; the reader's painter needs the
+	  8x16 auto-advance back )
+	#15 .Screen/auto DEO
+	JMP2r

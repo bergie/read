@@ -122,9 +122,7 @@
   doc_hash, offset, kind, layer, flags), the stage holds one sidecar
   read, and the norm buffers carry the 11.3 normalized forms )
 |aecc @ann/n $1 @ann/hd $1 @ann/k $1 @ann/e $1
-|aee0 @bar/cat $2 ( the context bar's cells, clear of the ring )
-@bar/n $1 @bar/y $2 @bar/x $2 @bar/ent $2 @bar/lbl $2
-@bar/ln $1 @bar/di $1
+|aee0 @bar/cat $2 ( the bar's draw-time category, clear of the ring )
 @ann/b $2 ( the parse walk cursor )
 @ann/c $2 ( the record base )
 @ann/d $2 ( the sidecar byte count )

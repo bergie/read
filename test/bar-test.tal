@@ -7,13 +7,15 @@
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
 |10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|80 @Controller &vector $2 &button $1 &key $1
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
 |a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 |b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 |c0 @DateTime &year $2 &month $1 &day $1 &hour $1 &minute $1 &second $1 &dotw $1 &doty $2 &pad $4 &iso $10
 
 |0100
 	tap-init
-	#0007 tap-plan
+	#0009 tap-plan
 	( the reading view: nothing active )
 	#00 ;pr/mode STA
 	#00 ;toc/on STA
@@ -38,6 +40,16 @@
 	( the drawer wins highlight mode when the prompt closes )
 	#00 ;pr/mode STA
 	bar-cat ;cat-toc EQU2 ;t-toc2 tap-ok
+	( the toolkit menubar consumes the same vocabulary: the reading
+	  category's five entries, laid out at the 8x8 cut )
+	#00 ;toc/on STA
+	#00 ;hl/on STA
+	bar-cat ;menubar/set-cat JSR2
+	;menubar/count LDA #05 EQU ;t-count tap-ok
+	#0140 #00f0 ;menubar/resize JSR2
+	#00 ;menubar/set-scale JSR2
+	;menubar/layout JSR2
+	;menubar/vis-n LDA #05 EQU ;t-vis tap-ok
 	tap-done
 BRK
 
@@ -48,6 +60,8 @@ BRK
 @t-prompt "prompt 20 "over 20 "drawer 00
 @t-prompt2 "prompt 20 "over 20 "mark 00
 @t-toc2 "drawer 20 "over 20 "mark 00
+@t-count "reading 20 "count 00
+@t-vis "bar 20 "laid 20 "out 00
 
 |1500
 ( stub: main.tal owns it; the bar test never calls it )
@@ -79,6 +93,13 @@ BRK
 ~src/toc-text.tal
 ~src/toc-view.tal
 ~src/bar.tal
+~vendor/volvelle-lib/manifest.tal
+~vendor/volvelle-lib/menubar.tal
+( the menubar's zoom labels: the reader's bar runs at the 8x8 cut;
+  these only give the set-scale reads somewhere to resolve )
+@font-atlas-mono-8
+@font-atlas-mono
+@font-atlas-mono-16
 ~src/lib/font.tal
 ~vendor/regex/regex.tal
 ~vendor/tap/tap.tal
