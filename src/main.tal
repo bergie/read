@@ -38,12 +38,12 @@
 	.Screen/width DEI2 ;sys/w STA2
 	.Screen/height DEI2 ;sys/h STA2
 	;view-setup JSR2
-	( the toolkit menubar: the bottom bar, one 8x8 cut, ink blend --
-	  init runs first (it sets its own default scale), then the
-	  reader's 8x8 step and the body-cut atlas pointer )
+	( the toolkit menubar: the bottom bar at the reader's own 8x16
+	  body cut -- init runs first (it sets its own default scale), then
+	  the reader's 8x16 step and the body-cut atlas pointer )
 	;sys/w LDA2 ;sys/h LDA2 ;menubar/resize JSR2
 	;menubar/init JSR2
-	#00 ;menubar/set-scale JSR2
+	#01 ;menubar/set-scale JSR2
 	;menu-atlas-init JSR2
 	( sprite auto 0x15: one 8x16 glyph per DEO )
 	#15 .Screen/auto DEO
