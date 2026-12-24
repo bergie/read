@@ -24,7 +24,7 @@
 	;norm-p #20 ;norm-dst JSR2
 	( a >= 24 ? the full window : the floor )
 	;hl/a-hi LDA #00 NEQ ?&pre-full
-	;hl/a-lo LDA #0024 LTH ?&pre-tiny
+	;hl/a-lo LDA2 #0024 LTH2 ?&pre-tiny
 		( the full window: start a-24, len 24 )
 		;docwin ;hl/a-lo LDA2 #0024 SUB2 ADD2
 		#0024

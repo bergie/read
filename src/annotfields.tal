@@ -87,29 +87,26 @@
 			  pops the dispatch index and hops the label's own pop; the
 			  label's pop serves a correct landing. If the fork's
 			  offset math is ever fixed, the pad must go )
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-hash
 				POP
 				;ann/p LDA2 ;ann/c LDA2 #00c0 ADD2
 				;ann-hex8 JSR2
 			JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-id
 				POP
 				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0000 ADD2 #0018 ;ann-str JSR2
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-anchor
 				POP
@@ -120,46 +117,41 @@
 				;ann/c LDA2 #00cf ADD2
 				STA
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-prefix
 				POP
 				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0050 ADD2 #0010 ;ann-str JSR2
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-suffix
 				POP
 				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0060 ADD2 #0010 ;ann-str JSR2
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-section
 				POP
 				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0070 ADD2 #0018 ;ann-str JSR2
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-body
 				POP
 				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0088 ADD2 #0038 ;ann-str JSR2
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-kind
 				POP
@@ -175,20 +167,18 @@
 					#00 ;ann/c LDA2 #00cd ADD2
 					STA
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&f-offset
 				POP
 				;ann/p LDA2 ;tmp/c LDA
 				;ann-offset JSR2
 				JMP2r
-			( the fork's far conditional lands three bytes short of the
-			  label: this three-byte net-zero pad absorbs the landing, and
-			  the label's own pop takes the dispatch index. A fork with
-			  correct offset math skips the pad entirely )
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so the dispatch lands three bytes early;
+			  these three net-zero bytes are the landing zone )
 			#00 POP
 			&drop
 				POP
