@@ -34,17 +34,80 @@
 
 ( -- : enter highlight mode — the selection collapses to the first
   word of the ;page JSR2: a = b = the ;page JSR2's first word's extent )
+( -- : enter cursor mode — the cursor parks at the middle visible
+  row's first cell, from the layout's row-start map; no selection
+  yet, the arrows move the cursor )
+@hl-cursor-enter ( -- )
+	#01 ;hl/on STA
+	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	LDA2 ;hl/k-lo STA2
+	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	INC2 INC2 LDA ;hl/k-hi STA
+	;hl-span JSR2
+	JMP2r
+
+( -- : start the highlight — the anchor drops at the cursor; from
+  the reading view the cursor first parks at the middle row )
+@hl-mark ( -- )
+	#02 ;hl/on STA
+	;hl/k-lo LDA2 ;hl/m-lo STA2
+	;hl/k-hi LDA ;hl/m-hi STA
+	;hl-span JSR2
+	JMP2r
+
+( -- : enter highlight mode from the reading view — the cursor parks
+  at the middle visible row, the anchor drops there )
 @hl-enter ( -- )
 	#01 ;hl/on STA
-	( the selection collapses to the page's first cell: the anchor
-	  and the cursor both park there, the span derives empty and the
-	  cursor cell itself stays visible )
-	;page/cur-lo LDA2 ;hl/m-lo STA2
-	;page/cur-hi LDA ;hl/m-hi STA
-	;page/cur-lo LDA2 ;hl/k-lo STA2
-	;page/cur-hi LDA ;hl/k-hi STA
-	;hl-span JSR2
+	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	LDA2 ;hl/k-lo STA2
+	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	INC2 INC2 LDA ;hl/k-hi STA
+	;hl-mark JSR2
 	;m-hl-on ;str-len JSR2 ;toast-show JSR2
+	JMP2r
+
+( mx* my* -- : the selection's cursor parks at the cell under the
+  pointer — the row's start comes from the layout's map, the column
+  walks raw bytes forward, stopping at the row's newline )
+@hl-at ( mx* my* -- )
+	( the row: cy = y/16 - y0, clamped into the map's 16 rows )
+	#0010 DIV2 NIP ;view/y0 LDA2 NIP SUB
+	DUP #80 AND ?&cy0
+	DUP #0f GTH ?&cy15
+	!&cy-ok
+	&cy0 POP #00
+	!&cy-ok
+	&cy15 POP #0f
+	&cy-ok
+	( the row's start: the map's 32-bit entry, the cursor parks )
+	#00 SWP #0004 MUL2 ;hl/rows ADD2
+	LDA2 ;hl/k-lo STA2
+	INC2 INC2 LDA ;hl/k-hi STA
+	( the column: cx = x/8 - x0, clamped at zero )
+	#0008 DIV2 NIP ;view/x0 LDA2 NIP SUB
+	DUP #80 AND ?&cx0
+	!&cx-ok
+	&cx0 POP #00
+	&cx-ok
+	( the column walk: the cursor advances while the column remains,
+	  stopping at the row's newline or the document's end )
+	&walk
+		;hl/k-lo LDA2 #00 ;hl/k-hi LDA ;doc-peek JSR2
+		DUP #00 EQU ?&done
+		DUP #0a EQU ?&done
+		POP
+		DUP #00 EQU ?&done2
+		;hl/k-lo LDA2 #00 ;hl/k-hi LDA #0001 ;o32-add JSR2
+		;hl/k-hi STA2 ;hl/k-lo STA2
+		#01 SUB
+		!&walk
+	&done
+		POP
+		POP
+	&done2
+		POP
+	;hl-span JSR2
 	JMP2r
 
 ( -- : leave highlight mode without saving )

@@ -163,17 +163,33 @@
 		;ann/p LDA2 #0009 ADD2
 		STA
 	&paint
+	( the row-start map: the first cell of each visual row parks its
+	  32-bit offset — the cursor mode's entry and the pointer mapping
+	  read it; stride 4, the third byte carries the offset's high half )
+	;lay/x LDA #00 NEQ ?&no-rowmap
+	;lay/y LDA #10 LTH ?&rm-go
+	JMP2r
+	&rm-go
+		;lay/y LDA #00 SWP #0004 MUL2 ;hl/rows ADD2
+		;lay/clo LDA2 SWP2 STA2
+		;lay/y LDA #00 SWP #0004 MUL2 ;hl/rows ADD2 INC2 INC2
+		;lay/chi LDA SWP STA
+	&no-rowmap
 	( the 5.7 highlight capture: a cell inside the live selection
 	  paints inverted — the extents are hl/a..b, the sorted span; the
-	  cursor cell itself inverts too, so a collapsed selection still
-	  shows the cursor )
+	  cursor cell itself inverts too. The cursor mode (state 1) paints
+	  only the cursor; the highlight (state 2) paints the span )
 	;hl/on LDA #00 EQU ?&no-hl
+	;hl/on LDA #01 EQU ?&cur-only
 	;lay/clo LDA2 ;hl/a-lo LDA2 LTH2 ?&no-hl
 	;hl/b-lo LDA2 ;lay/clo LDA2 LTH2 ?&no-hl
-	;lay/clo LDA2 ;hl/k-lo LDA2 EQU2 ?&inv
-	;hl/b-lo LDA2 ;lay/clo LDA2 EQU2 ?&no-hl
-	&inv
 	;lay/buf-st LDA #80 ORA ;lay/buf-st STA
+	JMP2r
+	&cur-only
+		;lay/clo LDA2 ;hl/k-lo LDA2 EQU2 ?&inv
+		JMP2r
+	&inv
+		;lay/buf-st LDA #80 ORA ;lay/buf-st STA
 	&no-hl
 	( absolute cell coords: the content offset rides in )
 	;view/x0 LDA2 ;lay/x LDA #00 SWP ADD2

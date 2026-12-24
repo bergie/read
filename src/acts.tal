@@ -26,7 +26,8 @@
 	DUP #0d EQU ?&enter     ( enter: follow the focused link )
 	DUP #71 EQU ?&quit      ( q )
 	DUP #08 EQU ?&back      ( Backspace: pop the document stack )
-	DUP #68 EQU ?&hl-toggle ( h: highlight mode )
+	DUP #76 EQU ?&visual     ( v: visual cursor mode )
+	DUP #68 EQU ?&hl-toggle ( h: start highlight / mark )
 	DUP #1b EQU ?&esc
 	DUP #2f EQU ?&search    ( / )
 	DUP #6c EQU ?&links     ( l )
@@ -80,10 +81,28 @@
 			#00 ;toast/n STA
 			;paint-view JSR2
 			JMP2r
+	&visual
+		POP
+		;hl/on LDA #00 EQU ?&vis-new
+		( already in a selection mode: back to reading )
+		;hl-esc JSR2
+		JMP2r
+		&vis-new
+			;hl-cursor-enter JSR2
+			;paint-view JSR2
+			JMP2r
 	&hl-toggle
 		POP
-		;hl/on LDA #00 NEQ ?&hl-off
+		( the cursor mode: the anchor drops at the cursor and the
+		  arrows extend; from the reading view the cursor first parks
+		  at the middle visible row )
+		;hl/on LDA #01 EQU ?&hl-mark
+		;hl/on LDA #02 EQU ?&hl-off
 			;hl-enter JSR2
+			;paint-view JSR2
+			JMP2r
+		&hl-mark
+			;hl-mark JSR2
 			;paint-view JSR2
 			JMP2r
 		&hl-off

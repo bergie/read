@@ -144,13 +144,16 @@
   record composer. The capture walks the ;page JSR2's rendered cells, so the
   selection rides cell offsets; the record writes through the 11.4
   recfile field writer )
-@hl/on $1 ( selection mode: 0 off, 1 on )
+@hl/on $1 ( selection state: 0 off, 1 cursor mode, 2 highlight )
 @hl/m-lo $2 @hl/m-hi $1 ( the selection's anchor — the end that stays )
 @hl/k-lo $2 @hl/k-hi $1 ( the selection's cursor — the moving end )
 @hl/a-lo $2 @hl/a-hi $1 ( the sorted span's start, derived from m/k )
 @hl/b-lo $2 @hl/b-hi $1 ( the sorted span's end, derived from m/k )
 @hl/word $1 ( the selection is word-aligned )
 @hl/normn $1 ( the captured anchor's normalized length )
+@hl/pv $1 ( the pointer's previous button state, for the drag )
+|a3b0 @hl/rows $40 ( the layout's row starts: 16 rows x 32-bit —
+  the cursor mode's entry and the pointer mapping read them )
 |9c88 @hl-norm $50 ( the captured anchor's normalized form )
 |a370 @ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
 @ann-w/n $2 ( the composed record's byte count )
