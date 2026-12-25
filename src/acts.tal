@@ -27,7 +27,7 @@
 		DUP #6a EQU ?&sel-down
 		DUP #6b EQU ?&sel-up
 		DUP #6c EQU ?&sel-right
-		POP
+		( no hjkl match: the key falls through to the reading keys )
 		!&plain
 		&sel-cursor
 			POP

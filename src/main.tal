@@ -402,14 +402,14 @@ BRK
 	  cursor, the release leaves the selection to the bar's verbs )
 	.Mouse/state DEI
 	;hl/pv LDA #00 EQU ?&press
-	.Mouse/state #01 NEQ ?&done
+	.Mouse/state DEI #01 NEQ ?&done
 	.Mouse/x DEI2
 	.Mouse/y DEI2
 	;hl-at JSR2
 	;paint-view JSR2
 	!&pv
 	&press
-		.Mouse/state #01 NEQ ?&done
+		.Mouse/state DEI #01 NEQ ?&done
 		.Mouse/x DEI2
 		.Mouse/y DEI2
 		;link-hit-find JSR2

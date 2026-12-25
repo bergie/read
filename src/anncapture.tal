@@ -90,9 +90,10 @@
 	!&cy-ok
 	&cy15 POP #0f
 	&cy-ok
-	( the row's start: the map's 32-bit entry, the cursor parks )
+	( the row's start: the map's 32-bit entry, the cursor parks —
+	  the address duplicates for the two-part read )
 	#00 SWP #0004 MUL2 ;hl/rows ADD2
-	LDA2 ;hl/k-lo STA2
+	DUP2 LDA2 ;hl/k-lo STA2
 	INC2 INC2 LDA ;hl/k-hi STA
 	( the column: cx = x/8 - x0, clamped at zero )
 	#0008 DIV2 NIP ;view/x0 LDA2 NIP SUB
