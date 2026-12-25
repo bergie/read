@@ -397,16 +397,34 @@ BRK
 
 ( -- : the mouse vector: a click over a hitbox activates its link )
 @on-mouse ( -> )
+	( the press anchors the selection at the cell under the pointer
+	  — a link press still activates the link — the drag extends the
+	  cursor, the release leaves the selection to the bar's verbs )
 	.Mouse/state DEI
-	#01 NEQ ?&done
+	;hl/pv LDA #00 EQU ?&press
+	.Mouse/state #01 NEQ ?&done
 	.Mouse/x DEI2
 	.Mouse/y DEI2
-	;link-hit-find JSR2
-	DUP #ff EQU ?&miss
-	;link-activate JSR2
-	!&done
-	&miss
-		POP
+	;hl-at JSR2
+	;paint-view JSR2
+	!&pv
+	&press
+		.Mouse/state #01 NEQ ?&done
+		.Mouse/x DEI2
+		.Mouse/y DEI2
+		;link-hit-find JSR2
+		DUP #ff EQU ?&sel
+		;link-activate JSR2
+		!&pv
+		&sel
+			POP
+			.Mouse/x DEI2
+			.Mouse/y DEI2
+			;hl-at JSR2
+			;hl-mark JSR2
+			;paint-view JSR2
+	&pv
+		.Mouse/state DEI ;hl/pv STA
 	&done
 BRK
 
