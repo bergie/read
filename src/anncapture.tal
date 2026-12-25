@@ -100,8 +100,13 @@
 	!&cx-ok
 	&cx0 POP #00
 	&cx-ok
-	( the column walk: the cursor advances while the column remains,
-	  stopping at the row's newline or the document's end )
+	;hl-colwalk JSR2
+	JMP2r
+
+( cx^ -- : the cursor walks cx bytes forward from its position,
+  stopping at the row's newline or the document's end; the sorted
+  span re-derives at the end )
+@hl-colwalk ( cx^ -- )
 	&walk
 		;hl/k-lo LDA2 #00 ;hl/k-hi LDA ;doc-peek JSR2
 		DUP #00 EQU ?&done
@@ -118,6 +123,52 @@
 	&done2
 		POP
 	;hl-span JSR2
+	JMP2r
+
+( dir^ -- : the cursor moves a visual row — dir 2 down, 3 up —
+  keeping its column; the row's start comes from the layout's map )
+@hl-row ( dir^ -- )
+	;tmp/d STA
+	( the cursor's row: the map's scan — the last row whose start
+	  sits at or under the cursor )
+	#00 ;tmp/e STA
+	&scan
+		;tmp/e LDA #0f LTH ?&s1
+		!&found
+		&s1
+			;tmp/e LDA #00 SWP #0004 MUL2 ;hl/rows ADD2 LDA2
+			;hl/k-lo LDA2 GTH2 ?&found
+			;tmp/e LDA INC ;tmp/e STA
+			!&scan
+	&found
+		( the cursor's column: k - map[row], as a byte count — the
+		  column parks on the return stack across the cursor's park )
+		;hl/k-lo LDA2
+		;tmp/e LDA #00 SWP #0004 MUL2 ;hl/rows ADD2 LDA2
+		SUB2 NIP
+		STH
+		( the target row: one down or one up, clamped to the page )
+		;tmp/d LDA #02 EQU ?&down
+		;tmp/e LDA #00 EQU ?&done
+		;tmp/e LDA #01 SUB ;tmp/e STA
+		!&move
+		&down
+			;tmp/e LDA #0f EQU ?&done
+			;tmp/e LDA INC ;tmp/e STA
+		&move
+			( the cursor parks at the target row's start: the map's
+			  32-bit entry, then walks the kept column forward )
+			;tmp/e LDA #00 SWP #0004 MUL2 ;hl/rows ADD2
+			LDA2 ;hl/k-lo STA2
+			;tmp/e LDA #00 SWP #0004 MUL2 ;hl/rows ADD2 INC2 INC2
+			LDA ;hl/k-hi STA
+			STHr
+			;hl-colwalk JSR2
+			JMP2r
+		&done
+			STHr
+			POP
+		;hl-span JSR2
 	JMP2r
 
 ( -- : leave highlight mode without saving )

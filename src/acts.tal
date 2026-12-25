@@ -20,6 +20,36 @@
 @m-cannot "Cannot 20 "open 20 "the 20 "document 00
 
 @acts-key ( k^ -- )
+	( the selection's cursor and highlight own hjkl: h left, j down,
+	  k up, l right — the reading keys route around them )
+	;hl/on LDA #00 EQU ?&plain
+		DUP #68 EQU ?&sel-cursor
+		DUP #6a EQU ?&sel-down
+		DUP #6b EQU ?&sel-up
+		DUP #6c EQU ?&sel-right
+		POP
+		!&plain
+		&sel-cursor
+			POP
+			#ff ;hl-cursor JSR2
+			;paint-view JSR2
+			JMP2r
+		&sel-down
+			POP
+			#02 ;hl-row JSR2
+			;paint-view JSR2
+			JMP2r
+		&sel-up
+			POP
+			#03 ;hl-row JSR2
+			;paint-view JSR2
+			JMP2r
+		&sel-right
+			POP
+			#01 ;hl-cursor JSR2
+			;paint-view JSR2
+			JMP2r
+	&plain
 	DUP #20 EQU ?&next      ( space )
 	DUP #6e EQU ?&next      ( n )
 	DUP #62 EQU ?&prev      ( b )
@@ -163,17 +193,26 @@
 		;m-plumb ;str-len JSR2 ;toast-show JSR2
 		JMP2r
 
-( b^ -- : controller buttons — the arrows page, or walk the
-  highlight selection when highlight mode is on; the rest fall through )
+( b^ -- : controller buttons — the arrows move the selection's
+  cursor when a selection mode is on; the rest page )
 @acts-button ( b^ -- )
-	( highlight mode: the arrows walk the selection by word )
 	;hl/on LDA #00 EQU ?&page
-	DUP #10 AND ?&hl-left
-	DUP #20 AND ?&hl-right
+	DUP #10 AND ?&hl-up
+	DUP #20 AND ?&hl-down
 	DUP #40 AND ?&hl-left
 	DUP #80 AND ?&hl-right
 	POP
 	JMP2r
+	&hl-up
+		POP
+		#03 ;hl-row JSR2
+		;paint-view JSR2
+		JMP2r
+	&hl-down
+		POP
+		#02 ;hl-row JSR2
+		;paint-view JSR2
+		JMP2r
 	&hl-left
 		POP
 		#ff ;hl-cursor JSR2
