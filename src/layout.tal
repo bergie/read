@@ -178,16 +178,15 @@
 	( the 5.7 highlight capture: a cell inside the live selection
 	  paints inverted — the extents are hl/a..b, the sorted span; the
 	  cursor cell itself inverts too. The cursor mode (state 1) paints
-	  only the cursor; the highlight (state 2) paints the span )
+	  only the cursor; the highlight (state 2) paints the span. Every
+	  path falls through to the cell's paint )
 	;hl/on LDA #00 EQU ?&no-hl
 	;hl/on LDA #01 EQU ?&cur-only
 	;lay/clo LDA2 ;hl/a-lo LDA2 LTH2 ?&no-hl
 	;hl/b-lo LDA2 ;lay/clo LDA2 LTH2 ?&no-hl
-	;lay/buf-st LDA #80 ORA ;lay/buf-st STA
-	JMP2r
+	!&inv
 	&cur-only
-		;lay/clo LDA2 ;hl/k-lo LDA2 EQU2 ?&inv
-		JMP2r
+		;lay/clo LDA2 ;hl/k-lo LDA2 EQU2 ?&no-hl
 	&inv
 		;lay/buf-st LDA #80 ORA ;lay/buf-st STA
 	&no-hl
@@ -221,6 +220,9 @@
 ( -- : advance one visual row, ending the page when it would not fit )
 @lay-row ( -- )
 	;lay/y LDA INC ;lay/y STA
+	( the row's start parks: the blank and rule rows never see an
+	  x=0 cell, so the row map fills here too )
+	;hl-rowmark JSR2
 	;lay/y LDA ;view/rows LDA LTH ?&ok
 	( the next page starts at the current offset )
 	;lay/plo LDA2 ;page/end-lo STA2

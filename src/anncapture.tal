@@ -39,9 +39,9 @@
   yet, the arrows move the cursor )
 @hl-cursor-enter ( -- )
 	#01 ;hl/on STA
-	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	;view/rows LDA #02 DIV #00 SWP #0004 MUL2 ;hl/rows ADD2
 	LDA2 ;hl/k-lo STA2
-	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	;view/rows LDA #02 DIV #00 SWP #0004 MUL2 ;hl/rows ADD2
 	INC2 INC2 LDA ;hl/k-hi STA
 	;hl-span JSR2
 	JMP2r
@@ -59,12 +59,22 @@
   at the middle visible row, the anchor drops there )
 @hl-enter ( -- )
 	#01 ;hl/on STA
-	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	;view/rows LDA #02 DIV #00 SWP #0004 MUL2 ;hl/rows ADD2
 	LDA2 ;hl/k-lo STA2
-	;view/rows LDA #01 SFT2 #00 SWP #0004 MUL2 ;hl/rows ADD2
+	;view/rows LDA #02 DIV #00 SWP #0004 MUL2 ;hl/rows ADD2
 	INC2 INC2 LDA ;hl/k-hi STA
 	;hl-mark JSR2
 	;m-hl-on ;str-len JSR2 ;toast-show JSR2
+	JMP2r
+
+( -- : the layout's row map parks the current offset at this row —
+  called at the row advances; the pointer and the cursor mode read
+  the row starts back )
+@hl-rowmark ( -- )
+	;lay/y LDA #00 SWP #0004 MUL2 ;hl/rows ADD2
+	;lay/clo LDA2 SWP2 STA2
+	;lay/y LDA #00 SWP #0004 MUL2 ;hl/rows ADD2 INC2 INC2
+	;lay/chi LDA SWP STA
 	JMP2r
 
 ( mx* my* -- : the selection's cursor parks at the cell under the
