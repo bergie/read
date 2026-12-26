@@ -6,6 +6,8 @@
 ( -- : the selection's bytes normalize into hl-norm, the length parks
   in hl/normn — the capture's and the snarf's shared first half )
 @hl-norm-run ( -- )
+	( a fresh capture carries no body — the composer's field resets )
+	#00 ;ann-w/bodyn STA
 	;hl-norm #50 ;norm-dst JSR2
 	;docwin ;hl/a-lo LDA2 ADD2
 	( the len: b - a )
@@ -101,27 +103,26 @@
 	;ann-w/id #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 ;hex-store JSR2 POP2
 	;ann-w/hex ;ann-w-puts JSR2
 	;ann-w-nl JSR2
-	( created: the ISO-8601 stamp builds from the DateTime fields —
-  the year rides as a short, the rest as bytes, each zero-padded )
+	( created: the ISO-8601 stamp builds whole in fmt-a — the year via
+	  dec-store, each field via ts-pad2 at its own offset, the
+	  separators inline — then one puts stages it. The stamp never
+	  routes through a pointer cell: a lagged label there wrote the
+	  digits through a stale pointer into the code )
 	;s-f-created ;ann-w-puts JSR2
 	.DateTime/year DEI2 ;fmt-a ;dec-store JSR2 POP
+	#2d ;fmt-a #0004 ADD2 STA
+	.DateTime/month DEI ;fmt-a #0005 ADD2 ;ts-pad2 JSR2
+	#2d ;fmt-a #0007 ADD2 STA
+	.DateTime/day DEI ;fmt-a #0008 ADD2 ;ts-pad2 JSR2
+	#54 ;fmt-a #000a ADD2 STA
+	.DateTime/hour DEI ;fmt-a #000b ADD2 ;ts-pad2 JSR2
+	#3a ;fmt-a #000d ADD2 STA
+	.DateTime/minute DEI ;fmt-a #000e ADD2 ;ts-pad2 JSR2
+	#3a ;fmt-a #0010 ADD2 STA
+	.DateTime/second DEI ;fmt-a #0011 ADD2 ;ts-pad2 JSR2
+	#5a ;fmt-a #0013 ADD2 STA
+	#00 ;fmt-a #0014 ADD2 STA
 	;fmt-a ;ann-w-puts JSR2
-	;s-dash ;ann-w-puts JSR2
-	.DateTime/month DEI ;tmp/p ;ts-pad2 JSR2
-	;tmp/p ;ann-w-puts JSR2
-	;s-dash ;ann-w-puts JSR2
-	.DateTime/day DEI ;tmp/p ;ts-pad2 JSR2
-	;tmp/p ;ann-w-puts JSR2
-	;s-T ;ann-w-puts JSR2
-	.DateTime/hour DEI ;tmp/p ;ts-pad2 JSR2
-	;tmp/p ;ann-w-puts JSR2
-	;s-colon ;ann-w-puts JSR2
-	.DateTime/minute DEI ;tmp/p ;ts-pad2 JSR2
-	;tmp/p ;ann-w-puts JSR2
-	;s-colon ;ann-w-puts JSR2
-	.DateTime/second DEI ;tmp/p ;ts-pad2 JSR2
-	;tmp/p ;ann-w-puts JSR2
-	;s-Z ;ann-w-puts JSR2
 	;ann-w-nl JSR2
 	( offset: start,length — the selection's off32 pair as decimal )
 	;s-f-offset ;ann-w-puts JSR2
@@ -175,9 +176,15 @@
 	;doc/hash #0006 ADD2 LDA2 ;ann-w/hex #000c ADD2 ;hex-store JSR2 POP2
 	;ann-w/hex ;ann-w-puts JSR2
 	;ann-w-nl JSR2
-	( body: empty for a pure highlight record — the composer's body
-	  editing lands with its slice, the field writes empty )
+	( body: empty for the pure highlight — the composer's slice stages
+  the prompt line's body here when its length cell says one )
 	;s-f-body ;ann-w-puts JSR2
+	;ann-w/bodyn LDA #00 EQU ?&body-done
+		( the body NUL-terminates in the prompt buffer, then stages
+		  from the prefix's end )
+		#00 ;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
+		;prompt-buf ;pr/base LDA #00 SWP ADD2 ;ann-w-puts JSR2
+		&body-done
 	;ann-w-nl JSR2
 	( the blank line, then the staged length parks: buf - stage —
 	  the SUB2 result rides as a byte under the address )

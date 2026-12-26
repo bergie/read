@@ -186,13 +186,19 @@ BRK
 ~src/paint.tal
 ~vendor/regex/regex.tal
 ~src/prompt.tal
-~src/lib/font.tal
 ( the acts's doc-load reference stubs to a return — the probe never
   opens documents )
 @doc-load
 	( the m-cannot toast reference needs the string: route to the
 	  acts's own stub through str-len? simplest: return clean )
 	JMP2r
+@prompt-open-annotate ( -- )
+	JMP2r
+@prompt-kind-set ( idx^ -- )
+	POP
+@composer-save ( -- )
+	JMP2r
 
+~src/lib/font.tal
 ~vendor/tap/tap.tal
 ~src/vars.tal

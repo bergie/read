@@ -47,12 +47,28 @@
 @prompt-key ( k^ -- )
 	DUP #1b EQU ?&esc
 	DUP #0d EQU ?&run
+	( the composer's kind selector: 1-8 pick the §11.5 kind and
+	  rewrite the line's prefix, the body text riding after it )
+	;pr/mode LDA #03 EQU ?&kind
 	DUP #08 EQU ?&bs
 	DUP #20 LTH ?&drop
 	DUP #7e GTH ?&drop
 	( append, capped: 38 bytes keep the line inside the row )
 	;prompt/n LDA #26 LTH ?&room
 	!&drop
+	&kind
+		DUP #31 LTH ?&plain-key
+		DUP #38 GTH ?&plain-key
+		( the digit selects: the key drains into the index )
+		#31 SUB ;prompt-kind-set JSR2
+		JMP2r
+		&plain-key
+			( the non-digit keys run the ordinary editor's checks )
+			DUP #08 EQU ?&bs
+			DUP #20 LTH ?&drop
+			DUP #7e GTH ?&drop
+			;prompt/n LDA #26 LTH ?&room
+			!&drop
 	&room
 		;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
 		;prompt/n LDA INC ;prompt/n STA
@@ -71,6 +87,7 @@
 		( the mode rides the DUP through both tests )
 		;pr/mode LDA DUP #02 EQU ?&do-goto
 		#01 EQU ?&do-search
+		;pr/mode LDA #03 EQU ?&do-annotate
 		JMP2r
 		&do-goto
 			;prompt-close JSR2
@@ -79,6 +96,10 @@
 		&do-search
 			;prompt-close JSR2
 			;prompt-search-run JSR2
+			JMP2r
+		&do-annotate
+			;prompt-close JSR2
+			;composer-save JSR2
 			JMP2r
 	&esc
 		POP

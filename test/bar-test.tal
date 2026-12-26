@@ -66,6 +66,12 @@ BRK
 |1500
 ( stub: main.tal owns it; the bar test never calls it )
 @doc-load ( -- ) JMP2r
+@prompt-open-annotate ( -- )
+	JMP2r
+@prompt-kind-set ( idx^ -- )
+	POP
+@composer-save ( -- )
+	JMP2r
 ~src/util.tal
 ~src/util-num.tal
 ~src/util-hash.tal
@@ -100,8 +106,8 @@ BRK
 @font-atlas-mono-8
 @font-atlas-mono
 @font-atlas-mono-16
-~src/lib/font.tal
 ~vendor/regex/regex.tal
+~src/lib/font.tal
 ~vendor/tap/tap.tal
 ~src/vars.tal
 
@@ -125,6 +131,7 @@ BRK
 @dict-clear "Clear 00
 @dict-off "Off 00
 @dict-snarf "Snarf 00
+@dict-annotate "Annotate 00
 @dict-plumb "Plumb 00
 @dict-prompt "Line 00
 @dict-hl "Mark 00
@@ -157,6 +164,8 @@ BRK
 	00 0d 0000 =dict-save
 	00 73 0000 =dict-snarf
 	00 70 0000 =dict-plumb
+	00 65 0000 =dict-annotate
 	00 1b 0000 =dict-clear
 	00 68 0000 =dict-off
 	00
+

@@ -1,0 +1,106 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( composer.tal — the annotation composer's line surface, reader.md
+  11.8: the Annotate verb stages the capture, the kind token IS the
+  line's prefix (single-key 1-8 re-picks it, the body text riding
+  after), and Enter composes the record with the kind and the body —
+  an empty body saving the pure highlight. The anchor snippet's
+  pop-up panel lands with the margin-rail render slice. The line
+  editor itself stays in prompt.tal; this module owns the composer's
+  state transitions and the save. )
+
+( -- : open the annotation composer on the prompt line (11.8's
+  Annotate): the capture stages now — the selection cannot change
+  while the line owns the keyboard — the kind resets to highlight,
+  and the line's prefix is the kind token itself, so the selected
+  kind stays visible. The body appends after the prefix; an empty
+  body saves the pure highlight record. The anchor snippet's pop-up
+  panel lands with the margin-rail render slice )
+@prompt-open-annotate ( -- )
+	#03 ;pr/mode STA
+	;hl-capture JSR2
+	#00 ;ann-w/kind STA
+	( the prefix: the kind token + ": " — pr/base and prompt/n park )
+	;prompt-kind-prefix JSR2
+	JMP2r
+
+( -- : stage the selected kind's prefix — the composer's own table
+  carries each §11.5 token with its trailing ": ", NUL-terminated;
+  t-kind itself stays the record field's vocabulary. The walk skips
+  idx NULs exactly like ann-w-kind, but stages from the string's
+  head so no stale buffer bytes ever show )
+@t-kind-pfx "highlight: 20 00 "comment: 20 00 "gloss: 20 00 "claim: 20 00 "contra: 20 00 "question: 20 00 "link: 20 00 "reply: 20 00 00
+
+@prompt-kind-prefix ( -- )
+	;t-kind-pfx ;tmp/b STA2
+	;ann-w/kind LDA ;tmp/c STA
+	&skip
+		;tmp/c LDA #00 EQU ?&stage
+		&step
+			;tmp/b LDA2 LDA
+			DUP #00 EQU ?&step-done
+			POP
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&step
+		&step-done
+			POP
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			;tmp/c LDA #01 SUB ;tmp/c STA
+			!&skip
+	&stage
+		( the copy walks the string to its NUL — each byte pushes
+		  first, then the dst; the cursor rides tmp/h )
+		;prompt-buf ;tmp/h STA2
+		&cp
+			;tmp/b LDA2 LDA
+			DUP #00 EQU ?&cp-done
+			;tmp/h LDA2 STA
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			;tmp/h LDA2 INC2 ;tmp/h STA2
+			!&cp
+		&cp-done
+			POP
+		( the base = the prefix's length; prompt/n parks at it — the
+		  body appends from there )
+		;tmp/h LDA2 ;prompt-buf SUB2 NIP
+		DUP ;pr/base STA ;prompt/n STA
+		#01 ;page/dirty STA
+	JMP2r
+
+( idx^ -- : the kind re-picks — the body text rides out to the spool
+  stage while the prefix re-stages, then lands after the new prefix )
+@prompt-kind-set ( idx^ -- )
+	( the body's length and bytes move out first )
+	;prompt/n LDA ;pr/base LDA SUB ;tmp/d STA
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	;spool-buf ;tmp/d LDA #00 SWP ;mem-cpy JSR2
+	;ann-w/kind STA
+	;prompt-kind-prefix JSR2
+	( the body back after the new prefix )
+	;spool-buf
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	;tmp/d LDA #00 SWP
+	;mem-cpy JSR2
+	;pr/base LDA ;tmp/d LDA ADD ;prompt/n STA
+	#01 ;page/dirty STA
+	JMP2r
+
+( -- : the composer's confirm — the staged capture composes with
+  the selected kind and the prompt line's body above the prefix; an
+  empty body saves the pure highlight. The selection clears. )
+@composer-save ( -- )
+	( the body NUL-terminates in the prompt buffer, its length
+	  parks for the compose )
+	#00 ;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
+	;prompt/n LDA ;pr/base LDA SUB ;ann-w/bodyn STA
+	;ann-w-compose JSR2 ?&ok
+		;m-noplumb ;str-len JSR2 ;toast-show JSR2
+		JMP2r
+	&ok
+	;ann-w-fields JSR2
+	;ann-w-save JSR2 ?&saved
+		;m-noplumb ;str-len JSR2 ;toast-show JSR2
+		JMP2r
+	&saved
+	#00 ;hl/on STA
+	;m-hl-saved ;str-len JSR2 ;toast-show JSR2
+	JMP2r

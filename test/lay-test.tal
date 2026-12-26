@@ -98,6 +98,12 @@ BRK
   never opens a document )
 @doc-load ( -- )
 	JMP2r
+@prompt-open-annotate ( -- )
+	JMP2r
+@prompt-kind-set ( idx^ -- )
+	POP
+@composer-save ( -- )
+	JMP2r
 
 ~src/lib/font.tal
 ~vendor/tap/tap.tal

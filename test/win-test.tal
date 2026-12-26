@@ -149,6 +149,12 @@ BRK
   layer's reload rides the main ROM, not this probe )
 @doc-load
 	JMP2r
+@prompt-open-annotate ( -- )
+	JMP2r
+@prompt-kind-set ( idx^ -- )
+	POP
+@composer-save ( -- )
+	JMP2r
 
 @m-fixture "build/win-fixture.txt
 @m-fx-size "fixture 20 "size 00

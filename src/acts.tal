@@ -33,6 +33,7 @@
 		;hl/on LDA #02 NEQ ?&plain
 		DUP #73 EQU ?&sel-snarf
 		DUP #70 EQU ?&sel-plumb
+		DUP #65 EQU ?&sel-annotate
 		POP
 		!&plain
 			( landing pad: the fork's label recording lags the emission
@@ -59,6 +60,16 @@
 				JMP2r
 			&plumb-ok
 				;m-plumbed ;str-len JSR2 ;toast-show JSR2
+				JMP2r
+			( landing pad: the same fork lag, one conditional later )
+			#00 POP
+			&sel-annotate
+				POP
+				( an empty selection has nothing to annotate )
+				;hl/b-lo LDA2 ;hl/a-lo LDA2 EQU2
+				;hl/b-hi LDA ;hl/a-hi LDA EQU
+				AND ?&plumb-empty
+				;prompt-open-annotate JSR2
 				JMP2r
 		&sel-h
 			POP

@@ -306,7 +306,8 @@
   the walk steps back while the previous byte is a letter or a digit )
 ( the size-neutral probe pad: the fork's label-recording lag is
   position-dependent — this holds the rom layout while the model
-  lands )
+  lands. The count absorbs upstream size changes: resolve's
+  waiting-row pop went POP2 to POP (-1), so one byte added here )
 
 	#00 POP
 	#00 POP
@@ -321,6 +322,7 @@
 	#00 POP
 	#00 POP
 	#00 POP
+	#00
 
 ( -- ok^ : 11.8's Plumb verb — the selection's raw text goes to
   sys/plumb in one write (SPEC.md 2.3): to:<scheme> when the raw

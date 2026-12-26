@@ -176,9 +176,9 @@
 		#01 .Screen/sprite DEO
 		!&gnext
 	&skip
-		( the DUP'd waiting-row short drops whole — a byte pop would
-		  leak its high half down the gutter loop )
-		POP2
+		( the waiting row loaded as one byte — one pop drops it whole;
+		  a two-byte pop here would eat the caller's stack )
+		POP
 	&gnext
 		;tmp/i LDA INC ;tmp/i STA
 		!&gl
