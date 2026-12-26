@@ -720,10 +720,10 @@
 	@src/scratch $40
 
 @dict/mem ( str\0, str\0, str\0, .. )
-	$6800 &memend
+	$5800 &memend
 
 @refs/mem ( addr*, symbol*, type-fn* )
-	$5c00 &memend
+	$6c00 &memend
 
 @syms/mem ( addr*, SymType, len, dict*, ?\0 )
 	$2800 &memend
