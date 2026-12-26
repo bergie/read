@@ -32,6 +32,7 @@
 		  s snarfs the normalized selection to .snarf )
 		;hl/on LDA #02 NEQ ?&plain
 		DUP #73 EQU ?&sel-snarf
+		DUP #70 EQU ?&sel-plumb
 		POP
 		!&plain
 			( landing pad: the fork's label recording lags the emission
@@ -42,6 +43,23 @@
 			;hl-snarf JSR2
 			;m-snarfed ;str-len JSR2 ;toast-show JSR2
 			JMP2r
+			( landing pad: the same fork lag, one conditional later )
+			#00 POP
+		&sel-plumb
+			POP
+			( an empty selection has nothing to plumb )
+			;hl/b-lo LDA2 ;hl/a-lo LDA2 EQU2
+			;hl/b-hi LDA ;hl/a-hi LDA EQU
+			AND ?&plumb-empty
+			;sel-plumb JSR2 ?&plumb-ok
+				;m-noplumb ;str-len JSR2 ;toast-show JSR2
+				JMP2r
+			&plumb-empty
+				;m-hl-empty ;str-len JSR2 ;toast-show JSR2
+				JMP2r
+			&plumb-ok
+				;m-plumbed ;str-len JSR2 ;toast-show JSR2
+				JMP2r
 		&sel-h
 			POP
 			;hl/on LDA #01 EQU ?&sel-mark
