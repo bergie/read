@@ -124,6 +124,7 @@ BRK
 @dict-save "Save 00
 @dict-clear "Clear 00
 @dict-off "Off 00
+@dict-snarf "Snarf 00
 @dict-prompt "Line 00
 @dict-hl "Mark 00
 
@@ -151,8 +152,9 @@ BRK
 	00 1b 0000 =dict-cancel
 	00
 @cat-hl
-	13 =dict-hl
+	19 =dict-hl
 	00 0d 0000 =dict-save
+	00 73 0000 =dict-snarf
 	00 1b 0000 =dict-clear
 	00 68 0000 =dict-off
 	00

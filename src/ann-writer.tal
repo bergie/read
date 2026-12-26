@@ -3,10 +3,9 @@
   record composition: the id hash, the normalized anchor and the field
   writer's staging, reader.md 6 )
 
-@hl-capture ( -- )
-	( the anchor: the selection's bytes normalize into hl-norm — the
-	  window address is docwin + (a - ws); ws is 0 in the first window
-	  and the selection never leaves it, so the offset adds directly )
+( -- : the selection's bytes normalize into hl-norm, the length parks
+  in hl/normn — the capture's and the snarf's shared first half )
+@hl-norm-run ( -- )
 	;hl-norm #50 ;norm-dst JSR2
 	;docwin ;hl/a-lo LDA2 ADD2
 	( the len: b - a )
@@ -18,6 +17,10 @@
 	;hl-norm ;hl/normn LDA #00 SWP ADD2
 	#00 SWP STA
 	;norm/n LDA ;hl/normn STA
+	JMP2r
+
+@hl-capture ( -- )
+	;hl-norm-run JSR2
 	( the prefix: 24 raw bytes before the selection, floored at the
 	  ;doc JSR2 head — the window [a-24, a) normalizes, its length
 	  min(24, a) decides the route before the pushes )

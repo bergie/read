@@ -13,6 +13,8 @@
 @m-hl-on "Highlight 20 "mode 00
 @m-hl-saved "Saved 00
 @m-hl-empty "Nothing 20 "selected 00
+@m-snarfed "Snarfed 00
+@s-snarf ".snarf 00
 
 @s-work-uri "work:bergie/test-docs 00 ( 19 bytes: the v1 literal )
 @s-f-id "id: 20 "h- 00
@@ -170,6 +172,55 @@
 			STHr
 			POP
 		;hl-span JSR2
+	JMP2r
+
+( -- ok^ : the selection's normalized text writes to .snarf, replacing
+  it — the universal clipboard, app.md 4.3; the selection's second
+  purpose beside the highlight. The normalize machine streams: a
+  240-byte window parks at io-stage, the span's bytes feed one by one,
+  and every full window flushes — the first slice replaces the file,
+  the rest append, edit's snarf-write-gap chunking. The 80-byte
+  hl-norm cap stays the record anchor's, not the clipboard's )
+@hl-snarf ( -- ok^ )
+	;io-stage #f0 ;norm-dst JSR2
+	( the window cursor walks [a, b) through docwin )
+	;hl/a-lo LDA2 ;snarf/c STA2
+	#00 ;snarf/first STA
+	&feed
+		;snarf/c LDA2 ;hl/b-lo LDA2 EQU2 ?&tail
+		;docwin ;snarf/c LDA2 ADD2 LDA ;norm-byte JSR2
+		;snarf/c LDA2 INC2 ;snarf/c STA2
+		( full window: flush before the next put would drop )
+		;norm/n LDA #f0 EQU ?&flushed
+		!&feed
+		&flushed
+		;hl-snarf-slice JSR2 ?&feed
+			#00
+			JMP2r
+	&tail
+		( the tail trims, the final slice writes when anything staged )
+		;norm-done JSR2
+		;norm/n LDA #00 EQU ?&ok
+		;hl-snarf-slice JSR2 ?&ok
+			#00
+			JMP2r
+	&ok
+	#01
+	JMP2r
+
+( -- ok^ : the staged window writes as one slice — the first slice
+  replaces .snarf, the later ones append; the machine re-parks its
+  window, the stream state keeps )
+@hl-snarf-slice ( -- ok^ )
+	;snarf/first LDA #00 EQU #01 SWP SUB .File1/append DEO
+	#01 ;snarf/first STA
+	;s-snarf .File1/name DEO2
+	;norm/n LDA #00 SWP .File1/length DEO2
+	;io-stage .File1/write DEO2
+	( the success read rides the slice length — reset after )
+	.File1/success DEI2 ;norm/n LDA #00 SWP EQU2
+	;io-stage ;norm/dst STA2
+	#00 ;norm/n STA
 	JMP2r
 
 ( -- : leave highlight mode without saving )

@@ -23,12 +23,35 @@
 	( the selection's cursor and highlight own hjkl: h left, j down,
 	  k up, l right — the reading keys route around them )
 	;hl/on LDA #00 EQU ?&plain
-		DUP #68 EQU ?&sel-cursor
+		( h marks in cursor mode, extends left in highlight mode )
+		DUP #68 EQU ?&sel-h
 		DUP #6a EQU ?&sel-down
 		DUP #6b EQU ?&sel-up
 		DUP #6c EQU ?&sel-right
-		( no hjkl match: the key falls through to the reading keys )
+		( the highlight's consumer, 11.8's selection menu as a bar verb:
+		  s snarfs the normalized selection to .snarf )
+		;hl/on LDA #02 NEQ ?&plain
+		DUP #73 EQU ?&sel-snarf
+		POP
 		!&plain
+			( landing pad: the fork's label recording lags the emission
+			  after a conditional, so this dispatch lands three bytes early )
+			#00 POP
+			&sel-snarf
+			POP
+			;hl-snarf JSR2
+			;m-snarfed ;str-len JSR2 ;toast-show JSR2
+			JMP2r
+		&sel-h
+			POP
+			;hl/on LDA #01 EQU ?&sel-mark
+				#ff ;hl-cursor JSR2
+				;paint-view JSR2
+				JMP2r
+			&sel-mark
+				;hl-mark JSR2
+				;paint-view JSR2
+				JMP2r
 		&sel-cursor
 			POP
 			#ff ;hl-cursor JSR2
