@@ -22,6 +22,8 @@
 	;toc/on LDA ?&toc
 	( highlight mode rides the reading view's keys )
 	;hl/on LDA ?&hl
+	( the margin state picks the reading view's vocabulary: 11.8 )
+	;margin/mode LDA ?&quiet
 	;cat-doc
 	JMP2r
 	( the branch labels carry the three-byte net-zero landing pad: the
@@ -44,8 +46,29 @@
 	&hl
 		;cat-hl
 	JMP2r
+	( the reading view's margin state picks the vocabulary: the m
+	  entry's label shows the mode the key picks — 11.8 )
+	#00 POP
+	&quiet
+		;cat-quiet
+	JMP2r
 
 @bar-draw ( -- )
+	( the row clears first: the menubar draws opaque glyphs only, so
+	  a shorter label's stale cells must not survive the redraw — the
+	  state-dependent m entry flips Off/On between paints, 11.8 )
+	#00 ;pc/j STA
+	&clr
+		;pc/j LDA #00 SWP ;sys/w LDA2 #0008 DIV2 LTH2 ?&clr-put
+		!&clr-done
+		&clr-put
+			;pc/j LDA #00 SWP #0008 MUL2 .Screen/x DEO2
+			;sys/h LDA2 #0010 SUB2 .Screen/y DEO2
+			;gfx-solid .Screen/addr DEO2
+			#40 .Screen/sprite DEO
+			;pc/j LDA INC ;pc/j STA
+			!&clr
+	&clr-done
 	( the category resolves at draw time from the view state, then the
 	  toolkit menubar renders it: the entry's key glyph, a space, then
 	  the verb label -- the same letters the user presses )

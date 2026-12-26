@@ -517,9 +517,11 @@ BRK
 @dict-doc "Doc 00
 @dict-toc "ToC 00
 @dict-go "Go 00
-@dict-search "Search 00
+@dict-search "Find 00
 @dict-back "Back 00
 @dict-quit "Quit 00
+@dict-margin "Off 00
+@dict-mline "On 00
 @dict-close "Close 00
 @dict-jump "Jump 00
 @dict-abort "Abort 00
@@ -536,12 +538,23 @@ BRK
 
 @manifest/dat
 @cat-doc
-	1f =dict-doc
+	25 =dict-doc
 	00 63 0000 =dict-toc
 	00 67 0000 =dict-go
 	00 2f 0000 =dict-search
 	00 62 0000 =dict-back
 	00 71 0000 =dict-quit
+	00 6d 0000 =dict-margin
+( the margin-off reading view: the same verbs, the m entry shows
+  the mode the key picks — 11.8 )
+@cat-quiet
+	25 =dict-doc
+	00 63 0000 =dict-toc
+	00 67 0000 =dict-go
+	00 2f 0000 =dict-search
+	00 62 0000 =dict-back
+	00 71 0000 =dict-quit
+	00 6d 0000 =dict-mline
 @cat-toc
 	13 =dict-toc
 	00 1b 0000 =dict-close

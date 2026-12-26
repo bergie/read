@@ -140,7 +140,9 @@
 	;lay/stop LDA ?&drop
 	;lay/paint LDA2 #0000 EQU2 ?&count
 	( the annotation spans: a cell inside one paints underlined, and
-	  the span's first line marks the gutter row — 11.5/11.7 )
+	  the span's first line marks the gutter row — 11.5/11.7; the
+	  margin-off mode hides every annotation marker — 11.8 )
+	;margin/mode LDA ?&paint
 	;lay/clo LDA2 ;lay/chi LDA2 ;span-hit JSR2
 	#00 EQU ?&paint
 	( the matched span: the style bit, the author layer, the row mark )

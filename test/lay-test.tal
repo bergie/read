@@ -55,6 +55,25 @@
 	;tmp/c STA2
 	#00 tap-check
 	;tmp/c LDA2 #0001 ;m-count tap-is
+	( the margin gate: a planted span marks its cells with the #20
+	  style bit when the margin is on, and nothing when it is off —
+	  11.8's annotation markers hide whole )
+	#00 ;margin/mode STA
+	#0000 #0000 #0004 #0000 ;span-add JSR2
+	;paint-probe ;lay/paint STA2
+	#00 ;probe-hit STA
+	#0000 #0000 ;layout-run JSR2
+	;tmp/b STA2
+	;tmp/a STA2
+	;probe-hit LDA #01 EQU ;t-span-on tap-ok
+	#01 ;margin/mode STA
+	#00 ;probe-hit STA
+	#0000 #0000 ;layout-run JSR2
+	;tmp/b STA2
+	;tmp/a STA2
+	;probe-hit LDA #00 EQU ;t-span-off tap-ok
+	#00 ;margin/mode STA
+	#0000 ;lay/paint STA2
 	tap-done
 BRK
 
@@ -63,6 +82,22 @@ BRK
 @m-count "page-count 20 "is 20 "one 00
 @m-cstep-lo "cstep 20 "clo 00
 @m-cstep-hi "cstep 20 "chi 00
+@t-span-on "span 20 "marks 20 "margin 20 "on 00
+@t-span-off "span 20 "quiet 20 "margin 20 "off 00
+
+( the layout probe painter: records whether any cell carried the
+  span style bit — the margin gate's observable, 11.8 )
+@probe-hit $1
+@paint-probe ( b^ st^ -- )
+	DUP #20 AND ?&mark
+		POP
+		POP
+		JMP2r
+	&mark
+		POP
+		POP
+		#01 ;probe-hit STA
+	JMP2r
 @t-doc "Plain 20 "markdown 20 "test. 0a "Second 20 "paragraph. 00
 
 ( the chain: the module code, then the tap harness, then the register

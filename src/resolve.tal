@@ -137,6 +137,9 @@
 
 ( -- : the gutter column — cleared, then one glyph per span row )
 @paint-gutter ( -- )
+	( the margin mode hides every annotation marker — 11.8: off
+	  paints no gutter glyph; the flyleaf state rides the same gate )
+	;margin/mode LDA ?&done
 	;ann/n LDA #00 EQU ?&done
 	( the gutter needs a margin column to live in )
 	;view/x0 LDA2 #0000 EQU2 ?&done

@@ -156,6 +156,10 @@ BRK
   dependency order — the ToC drawer rides the doc model and pages )
 ~src/util.tal
 ~src/util-num.tal
+~src/toc.tal
+~src/toc-scan.tal
+~src/toc-text.tal
+~src/toc-view.tal
 ~src/util-hash.tal
 ~src/plumb.tal
 ~src/markdown.tal
@@ -177,10 +181,6 @@ BRK
 ~src/prompt.tal
 ~src/pages.tal
 ~vendor/regex/regex.tal
-~src/toc.tal
-~src/toc-scan.tal
-~src/toc-text.tal
-~src/toc-view.tal
 ~src/lib/font.tal
 ~vendor/tap/tap.tal
 ~src/vars.tal

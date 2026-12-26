@@ -115,6 +115,7 @@
 	DUP #6c EQU ?&links     ( l )
 	DUP #69 EQU ?&info      ( i )
 	DUP #63 EQU ?&toc       ( c: contents )
+	DUP #6d EQU ?&margin    ( m: the margin mode cycle, 11.8 )
 	DUP #67 EQU ?&goto      ( g )
 	DUP #3f EQU ?&help      ( ? )
 	DUP #23 EQU ?&plumb     ( # )
@@ -232,6 +233,21 @@
 		( the drawer opens: the ToC scan, reader.md 5.4 )
 		;toc-open JSR2
 		JMP2r
+	&margin
+		POP
+		( the cycle's on <-> off pair: the flyleaf state lands with
+		  its slice; the bar's reading category carries the state —
+		  the label shows the mode the key picks, 11.8 )
+		;margin/mode LDA #00 EQU ?&margin-off
+			#00 ;margin/mode STA
+			;paint-view JSR2
+			JMP2r
+			( landing pad: the fork's label lag, one conditional later )
+			#00 POP
+		&margin-off
+			#01 ;margin/mode STA
+			;paint-view JSR2
+			JMP2r
 	&goto
 		POP
 		;prompt-open-goto JSR2

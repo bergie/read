@@ -15,7 +15,7 @@
 
 |0100
 	tap-init
-	#0009 tap-plan
+	#000c tap-plan
 	( the reading view: nothing active )
 	#00 ;pr/mode STA
 	#00 ;toc/on STA
@@ -41,15 +41,25 @@
 	#00 ;pr/mode STA
 	bar-cat ;cat-toc EQU2 ;t-toc2 tap-ok
 	( the toolkit menubar consumes the same vocabulary: the reading
-	  category's five entries, laid out at the 8x8 cut )
+	  category's six entries, laid out at the 8x8 cut — the margin
+	  entry fits only with the shortened Find label, 11.8 )
 	#00 ;toc/on STA
 	#00 ;hl/on STA
 	bar-cat ;menubar/set-cat JSR2
-	;menubar/count LDA #05 EQU ;t-count tap-ok
+	;menubar/count LDA #06 EQU ;t-count tap-ok
 	#0140 #00f0 ;menubar/resize JSR2
 	#00 ;menubar/set-scale JSR2
 	;menubar/layout JSR2
-	;menubar/vis-n LDA #05 EQU ;t-vis tap-ok
+	;menubar/vis-n LDA #06 EQU ;t-vis tap-ok
+	( the margin-off reading view picks the quiet category: the same
+	  verbs, the m entry showing On — 11.8 )
+	#01 ;margin/mode STA
+	bar-cat ;cat-quiet EQU2 ;t-quiet tap-ok
+	bar-cat ;menubar/set-cat JSR2
+	;menubar/count LDA #06 EQU ;t-count2 tap-ok
+	;menubar/layout JSR2
+	;menubar/vis-n LDA #06 EQU ;t-vis2 tap-ok
+	#00 ;margin/mode STA
 	tap-done
 BRK
 
@@ -62,6 +72,9 @@ BRK
 @t-toc2 "drawer 20 "over 20 "mark 00
 @t-count "reading 20 "count 00
 @t-vis "bar 20 "laid 20 "out 00
+@t-quiet "margin 20 "off 20 "category 00
+@t-count2 "quiet 20 "count 00
+@t-vis2 "quiet 20 "laid 20 "out 00
 
 |1500
 ( stub: main.tal owns it; the bar test never calls it )
@@ -119,7 +132,7 @@ BRK
 @dict-doc "Doc 00
 @dict-toc "ToC 00
 @dict-go "Go 00
-@dict-search "Search 00
+@dict-search "Find 00
 @dict-back "Back 00
 @dict-quit "Quit 00
 @dict-close "Close 00
@@ -135,15 +148,28 @@ BRK
 @dict-plumb "Plumb 00
 @dict-prompt "Line 00
 @dict-hl "Mark 00
+@dict-margin "Off 00
+@dict-mline "On 00
 
 @manifest/dat
 @cat-doc
-	1f =dict-doc
+	25 =dict-doc
 	00 63 0000 =dict-toc
 	00 67 0000 =dict-go
 	00 2f 0000 =dict-search
 	00 62 0000 =dict-back
 	00 71 0000 =dict-quit
+	00 6d 0000 =dict-margin
+( the margin-off reading view: the same verbs, the m entry shows
+  the mode the key picks — 11.8 )
+@cat-quiet
+	25 =dict-doc
+	00 63 0000 =dict-toc
+	00 67 0000 =dict-go
+	00 2f 0000 =dict-search
+	00 62 0000 =dict-back
+	00 71 0000 =dict-quit
+	00 6d 0000 =dict-mline
 @cat-toc
 	13 =dict-toc
 	00 1b 0000 =dict-close
