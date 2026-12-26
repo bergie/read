@@ -139,6 +139,8 @@ BRK
 	POP
 @composer-save ( -- )
 	JMP2r
+@paint-leaf ( -- )
+	JMP2r
 
 ~src/lib/font.tal
 ~vendor/tap/tap.tal

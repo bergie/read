@@ -22,9 +22,15 @@
 	;toc/on LDA ?&toc
 	( highlight mode rides the reading view's keys )
 	;hl/on LDA ?&hl
-	( the margin state picks the reading view's vocabulary: 11.8 )
-	;margin/mode LDA ?&quiet
-	;cat-doc
+	( the margin state picks the reading view's vocabulary: 11.8 —
+	  off's m entry shows On, the flyleaf shows Close and On. The
+	  compares are asymmetric: the first DUP's copy survives its EQU
+	  (quiet pops it), the second consumes the mode as its operand —
+	  the leaf branch and the fall-through run on an empty stack )
+	;margin/mode LDA
+		DUP #01 EQU ?&quiet
+		#02 EQU ?&leaf
+		;cat-doc
 	JMP2r
 	( the branch labels carry the three-byte net-zero landing pad: the
 	  fork's label recording lags the emission after a conditional, so
@@ -46,11 +52,17 @@
 	&hl
 		;cat-hl
 	JMP2r
-	( the reading view's margin state picks the vocabulary: the m
-	  entry's label shows the mode the key picks — 11.8 )
+	( landing pads: the fork's label lag, one conditional later each )
 	#00 POP
 	&quiet
+		( the chain leaves the mode under the pointer: the compare's
+		  other copy rides the jump — drop it before returning )
+		POP
 		;cat-quiet
+		JMP2r
+	#00 POP
+	&leaf
+		;cat-leaf
 	JMP2r
 
 @bar-draw ( -- )
@@ -65,6 +77,10 @@
 			;pc/j LDA #00 SWP #0008 MUL2 .Screen/x DEO2
 			;sys/h LDA2 #0010 SUB2 .Screen/y DEO2
 			;gfx-solid .Screen/addr DEO2
+			#40 .Screen/sprite DEO
+			( the solid is an 8x8 tile: the second draw covers the cell's
+			  lower half, else the old bar's glyph bottoms survive )
+			.Screen/y DEI2 #0008 ADD2 .Screen/y DEO2
 			#40 .Screen/sprite DEO
 			;pc/j LDA INC ;pc/j STA
 			!&clr

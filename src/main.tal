@@ -43,6 +43,13 @@
 	  the reader's 8x16 step and the body-cut atlas pointer )
 	;sys/w LDA2 ;sys/h LDA2 ;menubar/resize JSR2
 	;menubar/init JSR2
+	( the menubar's glyphs ride the reader's foreground-layer paint
+	  convention: the whole ROM draws and erases on fg (sprite 0x40),
+	  so the bar's ink must be fg too — at the menubar's default bg
+	  blend (0x01) no fg erase ever lifts it, and a shorter category
+	  leaves the old bar's glyph bottoms on screen. The blend cell is
+	  the menubar's designed ROM override point )
+	#41 ;menubar/blend STA
 	#01 ;menubar/set-scale JSR2
 	;menu-atlas-init JSR2
 	( sprite auto 0x15: one 8x16 glyph per DEO )
@@ -477,6 +484,7 @@ BRK
 ~src/pages.tal
 ~src/acts.tal
 ~src/paint.tal
+~src/flyleaf.tal
 ~src/prompt.tal
 ~src/composer.tal
 ~src/toc.tal
@@ -522,6 +530,7 @@ BRK
 @dict-quit "Quit 00
 @dict-margin "Off 00
 @dict-mline "On 00
+@dict-leaf "Flyleaf 00
 @dict-close "Close 00
 @dict-jump "Jump 00
 @dict-abort "Abort 00
@@ -555,6 +564,13 @@ BRK
 	00 62 0000 =dict-back
 	00 71 0000 =dict-quit
 	00 6d 0000 =dict-mline
+( the flyleaf's context: the leaf closes back to the page, the cycle
+  continues — 11.8 )
+@cat-leaf
+	0d =dict-leaf
+	00 1b 0000 =dict-close
+	00 6d 0000 =dict-mline
+	00
 @cat-toc
 	13 =dict-toc
 	00 1b 0000 =dict-close

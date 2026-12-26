@@ -111,6 +111,8 @@ BRK
 	POP
 @composer-save ( -- )
 	JMP2r
+@paint-leaf ( -- )
+	JMP2r
 
 ( the digit keys call the jump directly — the key byte parks here
   because the test ROM drives one key at a time )

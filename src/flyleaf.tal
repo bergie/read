@@ -1,0 +1,214 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( flyleaf.tal — the margin mode's flyleaf state (reader.md 11.8): the
+  virtual frontispiece. Whole-document unanchored notes and the
+  section-by-section counts of the anchored records render here; the
+  symmetric target2 cross-reference list lands with the cross-work
+  scan slice. The line stage and the group table borrow the link
+  arena — the flyleaf paints instead of the page, so no hitboxes
+  build during its paint. Records whose section field is empty group
+  under (none); the record writer stamps sections with its own slice. )
+
+@s-leaf-head "Flyleaf 00
+@s-leaf-notes "Notes 00
+@s-leaf-secs "Sections 00
+@s-leaf-none "(none) 00
+
+( the borrowed arena cells live in vars.tal beside link-arena )
+
+( -- : the flyleaf's page: heading, unanchored notes, section counts )
+@paint-leaf ( -- )
+	;paint-clear JSR2
+	( the groups count first: the notes and the counts share the
+	  thirteen-row canvas through one render cursor )
+	;leaf-count JSR2
+	#00 ;ann/j STA
+	( the heading, in the accent style — paint-str takes cell coords )
+	#0002 ;view/y0 LDA2 ;ann/j LDA #00 SWP ADD2
+	#10 ;s-leaf-head ;paint-str JSR2
+	;ann/j LDA INC ;ann/j STA
+	( the notes band )
+	#0002 ;view/y0 LDA2 ;ann/j LDA #00 SWP ADD2
+	#10 ;s-leaf-notes ;paint-str JSR2
+	;ann/j LDA INC ;ann/j STA
+	#00 ;ann/i STA
+	&notes
+		;ann/i LDA ;ann/n LDA LTH ?&note
+		!&secs
+	&note
+		;annots ;ann/i LDA #00 SWP #00d0 MUL2 ADD2 ;ann/p STA2
+		( anchored records ride the section counts, not this list )
+		;ann/p LDA2 #00cf ADD2 LDA ?&nnext
+		( the canvas holds thirteen rows; the leaf keeps two for
+		  the heading and one for the band label )
+		;ann/j LDA #0c LTH ?&note-row
+		!&secs
+		&note-row
+			;leaf-note-line JSR2
+			;leaf-put-row JSR2
+		&nnext
+			;ann/i LDA INC ;ann/i STA
+			!&notes
+	&secs
+		;ann/j LDA #0b LTH ?&secs-hd
+		JMP2r
+		&secs-hd
+			#0002 ;view/y0 LDA2 ;ann/j LDA #00 SWP ADD2
+			#10 ;s-leaf-secs ;paint-str JSR2
+			;ann/j LDA INC ;ann/j STA
+	#00 ;ann/i STA
+	&groups
+		;ann/i LDA ;leaf/n LDA LTH ?&group
+		JMP2r
+		&group
+			( past the canvas: the counts stop )
+			;ann/j LDA #0c LTH ?&group-row
+			JMP2r
+			&group-row
+				( the row: the name, then ": ", then the count )
+				;leaf-tab ;ann/i LDA #00 SWP #001a MUL2 ADD2 ;ann/p STA2
+				;leaf-stage-zero JSR2
+				;ann/p LDA2 ;leaf-puts JSR2
+				#3a ;leaf-putb JSR2
+				#20 ;leaf-putb JSR2
+				;ann/p LDA2 #0018 ADD2 LDA #30 ADD ;leaf-putb JSR2
+				;leaf-end JSR2
+				;leaf-put-row JSR2
+				;ann/i LDA INC ;ann/i STA
+				!&groups
+
+( -- : the staged line paints at the render cursor's row, then the
+  cursor advances )
+@leaf-put-row ( -- )
+	#0002 ;view/y0 LDA2 ;ann/j LDA #00 SWP ADD2
+	#00 ;leaf-line ;paint-str JSR2
+	;ann/j LDA INC ;ann/j STA
+	JMP2r
+
+( -- : stage one unanchored note's line: the kind's name from the
+  vocabulary, then ": ", then the body, clipped to the row )
+@leaf-note-line ( -- )
+	;leaf-stage-zero JSR2
+	;ann/p LDA2 #00cd ADD2 LDA ;leaf-kind-str JSR2
+	;leaf-puts JSR2
+	#3a ;leaf-putb JSR2
+	#20 ;leaf-putb JSR2
+	( the body: the line holds 38 columns; the longest kind prefix
+	  takes eleven (`highlight: `), so the body caps at twenty-six —
+	  the cap parks in tmp/i, the source pointer in tmp/g; both
+	  scratch cells are idle here — the cap lives in the cell, never
+	  on the stack, so the loop's exits leave the stack empty )
+	#1a ;tmp/i STA
+	;ann/p LDA2 #0088 ADD2 ;tmp/g STA2
+	&clip
+		;tmp/g LDA2 LDA DUP #00 EQU ?&clip-done
+		;tmp/i LDA #00 EQU ?&clip-done
+		;leaf-putb JSR2
+		;tmp/g LDA2 INC2 ;tmp/g STA2
+		;tmp/i LDA #01 SUB ;tmp/i STA
+		!&clip
+	&clip-done
+		;leaf-end JSR2
+	JMP2r
+
+( idx^ -- str* : the kind token's name — the walk skips idx NULs
+  through the vocabulary, the same walk the kind stager uses )
+@leaf-kind-str ( idx^ -- str* )
+	;t-kind ;tmp/b STA2
+	&skip
+		DUP #00 EQU ?&done
+		&step
+			;tmp/b LDA2 LDA #00 EQU ?&tok
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&step
+		&tok
+			( the NUL steps too: the next token starts past it )
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			#01 SUB
+			!&skip
+	&done
+		POP
+	;tmp/b LDA2
+	JMP2r
+
+( -- : the stage cursor resets to the line's head )
+@leaf-stage-zero ( -- )
+	;leaf-line ;leaf/cur STA2
+	JMP2r
+
+( src* -- : stage one NUL-terminated string, no terminator )
+@leaf-puts ( src* -- )
+	;tmp/g STA2
+	&loop
+		;tmp/g LDA2 LDA
+		DUP #00 EQU ?&done
+		;leaf-putb JSR2
+		;tmp/g LDA2 INC2 ;tmp/g STA2
+		!&loop
+	&done
+		POP
+	JMP2r
+
+( b^ -- : stage one byte at the cursor, cursor advances )
+@leaf-putb ( b^ -- )
+	;leaf/cur LDA2 STA
+	;leaf/cur LDA2 INC2 ;leaf/cur STA2
+	JMP2r
+
+( -- : the line terminates at the cursor )
+@leaf-end ( -- )
+	#00 ;leaf/cur LDA2 STA
+	JMP2r
+
+( -- : the anchored records group by their section name — eight
+  slots of [name $18, count $1, pad]; the count lands in leaf/n )
+@leaf-count ( -- )
+	#00 ;leaf/n STA
+	#00 ;ann/i STA
+	&loop
+		;ann/i LDA ;ann/n LDA LTH ?&rec
+		JMP2r
+		&rec
+			;annots ;ann/i LDA #00 SWP #00d0 MUL2 ADD2 ;ann/p STA2
+			( unanchored records ride the notes list, not the counts )
+			;ann/p LDA2 #00cf ADD2 LDA #00 EQU ?&next
+			( the section: an empty name groups under (none) )
+			;ann/p LDA2 #0070 ADD2 LDA #00 EQU ?&none
+			;ann/p LDA2 #0070 ADD2
+			!&find
+			&none
+				;s-leaf-none
+			&find
+				;leaf-find-add JSR2
+		&next
+			;ann/i LDA INC ;ann/i STA
+			!&loop
+
+( name* -- : find the name's group slot or claim one, then count it )
+@leaf-find-add ( name* -- )
+	;tmp/g STA2
+	#00 ;tmp/i STA
+	&scan
+		;tmp/i LDA ;leaf/n LDA LTH ?&cmp
+		!&claim
+		&cmp
+			;leaf-tab ;tmp/i LDA #00 SWP #001a MUL2 ADD2
+			;tmp/g LDA2 ;str-eq JSR2 ?&hit
+			;tmp/i LDA INC ;tmp/i STA
+			!&scan
+	&hit
+		( the count increments in place )
+		;leaf-tab ;tmp/i LDA #00 SWP #001a MUL2 ADD2 #0018 ADD2
+		LDAk INC SWP STA
+		JMP2r
+	&claim
+		;leaf/n LDA #08 LTH ?&room
+		JMP2r
+		&room
+			( the name copies raw, the count starts at one, and the
+			  name's NUL lands explicitly: mem-cpy copies bytes only )
+			;leaf-tab ;leaf/n LDA #00 SWP #001a MUL2 ADD2 ;tmp/h STA2
+			;tmp/g LDA2 ;tmp/h LDA2 #0018 ;mem-cpy JSR2
+			#00 ;tmp/h LDA2 #0018 ADD2 STA
+			#01 ;tmp/h LDA2 #0018 ADD2 STA
+			;leaf/n LDA INC ;leaf/n STA
+	JMP2r

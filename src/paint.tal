@@ -206,6 +206,11 @@
 					.Screen/y DEO2
 					;gfx-solid .Screen/addr DEO2
 					#40 .Screen/sprite DEO
+					( the solid is an 8x8 tile: the second draw covers the
+					  cell's lower half, else stale glyph bottoms survive in
+					  any cell a repaint leaves empty )
+					.Screen/y DEI2 #0008 ADD2 .Screen/y DEO2
+					#40 .Screen/sprite DEO
 					;pc/j LDA INC ;pc/j STA
 					!&clear-cols
 			&clear-next
@@ -404,6 +409,8 @@
 	&doc
 		( the open drawer rides over the view, reader.md 5.4 )
 		;toc/on LDA ?&toc-paint
+		( the flyleaf replaces the page — 11.8's frontispiece )
+		;margin/mode LDA #02 EQU ?&leaf
 		;paint-page JSR2
 		;paint-header JSR2
 		( the bottom row: the ROM's bar hook owns it when present --
@@ -424,6 +431,15 @@
 		;paint-bar LDA2 ORA ?&bar2
 		JMP2r
 		&bar2
+			;paint-bar LDA2 JSR2
+			JMP2r
+	&leaf
+		;paint-leaf JSR2
+		;paint-header JSR2
+		( the leaf's context: the bar = the leaf's verbs, HIG 7.8 )
+		;paint-bar LDA2 ORA ?&bar3
+		JMP2r
+		&bar3
 			;paint-bar LDA2 JSR2
 			JMP2r
 JMP2r

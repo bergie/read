@@ -157,8 +157,10 @@
 |a39f @plumb-sel/n $2 ( the selection plumb's staged body length )
 @plumb-sel/dl $1 ( the selection plumb's destination length )
 |a3a2 @ann-w/bodyn $1 ( the composer's body length, 0 = pure highlight )
-|a3a3 @margin/mode $1 ( the margin mode cycle, 11.8: 0 on, 1 off —
-  2 flyleaf lands with its slice; off hides every annotation marker )
+|a3a3 @margin/mode $1 ( the margin mode cycle, 11.8: 0 on, 1 off,
+  2 flyleaf; off hides every annotation marker )
+|a3a4 @leaf/n $1 ( the flyleaf's section-group count )
+@leaf/cur $2 ( the flyleaf line stage's cursor )
 |a3b0 @hl/rows $40 ( the layout's row starts: 16 rows x 32-bit —
   the cursor mode's entry and the pointer mapping read them )
 |9c88 @hl-norm $50 ( the captured anchor's normalized form )
@@ -215,6 +217,11 @@
 |7090 @hitbox $300
 |7390 @toc/ent $200 ( the current page's 9 entries in a 36-byte stride: off-hi, off-lo, level, then the NUL-terminated text (32 chars) — the drawer re-streams per page, reader.md 5.4 )
 |7590 @link-arena $900
+( the flyleaf borrows the arena's head while it paints — no hitboxes
+  build during a flyleaf paint: the line stage, then the group
+  table's eight slots of [name $18, count $1, pad] )
+|7590 @leaf-line
+|75b8 @leaf-tab
 |7e90 @spans $300
 |8190 @ledger $500
 |8690 @io-stage $200

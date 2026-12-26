@@ -153,7 +153,9 @@
 			JMP2r
 	&esc
 		POP
-		( highlight mode first: Esc clears the selection; outside it
+		( the flyleaf closes first: Esc returns to the page, 11.8 )
+		;margin/mode LDA #02 EQU ?&leaf-esc
+		( highlight mode: Esc clears the selection; outside it
 		  the focus and the ;toast JSR2 clear )
 		;hl/on LDA #00 EQU ?&esc-plain
 			#00 ;hl/on STA
@@ -162,6 +164,10 @@
 		&esc-plain
 			#ff ;link/focus STA
 			#00 ;toast/n STA
+			;paint-view JSR2
+			JMP2r
+		&leaf-esc
+			#00 ;margin/mode STA
 			;paint-view JSR2
 			JMP2r
 	&visual
@@ -235,17 +241,31 @@
 		JMP2r
 	&margin
 		POP
-		( the cycle's on <-> off pair: the flyleaf state lands with
-		  its slice; the bar's reading category carries the state —
-		  the label shows the mode the key picks, 11.8 )
-		;margin/mode LDA #00 EQU ?&margin-off
-			#00 ;margin/mode STA
-			;paint-view JSR2
-			JMP2r
+		( the cycle: on, off, flyleaf — 11.8; entering the flyleaf
+		  closes a live selection, its page is gone. Each taken branch
+		  drops the mode byte the compare chain leaves under it )
+		;margin/mode LDA
+			( the compares are asymmetric: the first DUP's copy survives
+			  its EQU, so margin-off pops the leftover mode; the second
+			  EQU consumes the mode as its own operand — the leaf branch
+			  and the fall-through run on an empty stack )
+			DUP #00 EQU ?&margin-off
+			#01 EQU ?&margin-leaf
+				( two: back to on )
+				#00 ;margin/mode STA
+				!&margin-paint
 			( landing pad: the fork's label lag, one conditional later )
 			#00 POP
 		&margin-off
+			POP
 			#01 ;margin/mode STA
+			!&margin-paint
+			( landing pad: the same lag, one conditional later )
+			#00 POP
+		&margin-leaf
+			;hl-esc JSR2
+			#02 ;margin/mode STA
+		&margin-paint
 			;paint-view JSR2
 			JMP2r
 	&goto
