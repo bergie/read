@@ -67,10 +67,9 @@
   the whole text back, and re-runs the parse + resolve so the new
   span paints without a reopen )
 @ann-w-save ( -- ok^ )
-	( the sidecar path builds into spool-buf: the mirrored user path )
-	;s-ann-dir ;spool-buf #0010 ;mem-cpy JSR2
-	;path-buf ;spool-buf #0010 ADD2 ;path/len LDA2 ;mem-cpy JSR2
-	;s-rec-ext ;spool-buf #0010 ADD2 ;path/len LDA2 ADD2 #0004 ;mem-cpy JSR2
+	( the sidecar path stages into spool-buf: the mirrored user path,
+	  the document's stem — the extension never reaches the sidecar )
+	;s-ann-dir #10 ;sidecar-stage JSR2
 	( the stage: the existing sidecar text, or a fresh header —
 	  the buffer address pushes once, right before the read call )
 	#0600 .File1/length DEO2

@@ -296,4 +296,3 @@
 	JMP2r
 	&ds-empty
 		#00
-	JMP2r

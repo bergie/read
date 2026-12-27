@@ -103,6 +103,9 @@
 			&f-id
 				POP
 				;ann/p LDA2 ;tmp/c LDA #00 SWP ;ann/c LDA2 #0000 ADD2 #0018 ;ann-str JSR2
+				( the record's id marker: the closer counts only records
+				  that staged one — the %rec descriptor never does )
+				#01 ;ann/f STA
 				JMP2r
 			( landing pad: the fork's label recording lags the emission
 			  after a conditional, so the dispatch lands three bytes early;

@@ -12,6 +12,63 @@
 @s-margin-dir "sys/margin/
 @s-rec-ext ".rec 00
 
+( dir* dlen^ -- : stage the sidecar's File name into spool-buf:
+  the directory, then the open path's stem (the extension dropped —
+  the host's plugin writer replaces it), then .rec, NUL-ended. One
+  forward scan marks the stem's cut: the last dot in the path, reset
+  by every slash, so only a dot in the final segment counts. Scratch:
+  tmp/h (the dir length), tmp/i (the read cursor), tmp/j (the cut);
+  tmp/e..g die inside mem-cpy. )
+@sidecar-stage ( dir* dlen^ -- )
+	;tmp/h STA
+	;tmp/g STA2
+	( the directory, then the document's full path after it )
+	;tmp/g LDA2 ;spool-buf ;tmp/h LDA #00 SWP ;mem-cpy JSR2
+	;path-buf ;spool-buf ;tmp/h LDA #00 SWP ADD2 ;path/len LDA2 ;mem-cpy JSR2
+	( the scan )
+	#00 ;tmp/i STA
+	#00 ;tmp/j STA
+	&fwd
+		;tmp/i LDA #00 SWP ;path/len LDA2 LTH2 #00 EQU ?&fdone
+		;path-buf ;tmp/i LDA #00 SWP ADD2 LDA
+		DUP #2f EQU ?&fslash
+		DUP #2e EQU ?&fdot
+		POP
+		!&fnext
+		&fslash
+			POP
+			#00 ;tmp/j STA
+			!&fnext
+		&fdot
+			POP
+			;tmp/i LDA INC ;tmp/j STA
+		&fnext
+			;tmp/i LDA INC ;tmp/i STA
+			!&fwd
+	&fdone
+		( the stem: the cut's index, or the whole path )
+		;tmp/j LDA #00 EQU ?&fnone
+		;tmp/j LDA #01 SUB #00 SWP
+		;sc-tail JSR2
+		JMP2r
+		&fnone
+		;path/len LDA2
+		;sc-tail JSR2
+	JMP2r
+
+( stem* -- : the .rec copy after the dir and the stem, then the
+  NUL after it — the stem counts from the path's start, so the tail
+  rides at spool + dlen + stem )
+@sc-tail ( stem* -- )
+	;tmp/k STA2
+	;spool-buf ;tmp/h LDA #00 SWP ADD2 ;tmp/k LDA2 ADD2
+	;s-rec-ext SWP2
+	#0004
+	;mem-cpy JSR2
+	#00 ;spool-buf ;tmp/h LDA #00 SWP ADD2 ;tmp/k LDA2 ADD2 #0004 ADD2
+	STA
+	JMP2r
+
 ( -- : read both mirrored sidecars and parse them into the store )
 @annot-load ( -- )
 	#00 ;ann/n STA
@@ -35,16 +92,10 @@
 @annot-read ( dir* len^ -- n* )
 	;ann/h STA
 	;ann/g STA2
-	( the directory part )
-	;ann/g LDA2 ;spool-buf ;ann/h LDA #00 SWP ;mem-cpy JSR2
-	( the open document's relative path )
-	;path-buf ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ;mem-cpy JSR2
-	( the .rec tail, then its NUL )
-	;s-rec-ext ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ADD2
-	#0004 ;mem-cpy JSR2
-	#00 ;spool-buf ;ann/h LDA #00 SWP ADD2 ;path/len LDA2 ADD2
-	#0004 ADD2
-	STA
+	( the directory part, the document's stem, the .rec tail: all
+	  in one stage — the sidecar name drops the extension; the dir
+	  rides the caller's argument so the margin layer mirrors it )
+	;ann/g LDA2 ;ann/h LDA ;sidecar-stage JSR2
 	( the read: the staging block caps at its $600 )
 	;spool-buf .File1/name DEO2
 	#0600 .File1/length DEO2
@@ -109,16 +160,19 @@
 	JMP2r
 
 @annot-rec-end ( -- )
+	( nothing staged: a blank between blocks, nothing to do )
 	;ann/e LDA #00 EQU ?&clear
-	;ann/hd LDA #00 EQU ?&hdr-check
+	( a record counts only when it staged an id — the %rec
+	  descriptor's fields (work, title, author) never do: the first
+	  such block drops uncounted and flips the header once )
+	;ann/f LDA #00 EQU ?&hdr
 	!&count
-	&hdr-check
-		( the header carries no id: the record's first byte is NUL )
-		;ann/c LDA2 LDA #00 EQU ?&hdr
-		!&count
 	&hdr
+		( a later id-less block counts as a malformed record, the
+		  descriptor flip happens once )
+		;ann/hd LDA #00 NEQ ?&count
 		#01 ;ann/hd STA
-		( the header's leftovers clear: the first real record
+		( the descriptor's leftovers clear: the first real record
 		  re-uses slot 0 )
 		;annots ;ann/c STA2
 		!&clear
@@ -130,4 +184,5 @@
 			;ann/c LDA2 #00d0 ADD2 ;ann/c STA2
 	&clear
 		#00 ;ann/e STA
+		#00 ;ann/f STA
 	JMP2r
