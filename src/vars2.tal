@@ -66,7 +66,6 @@
 ( the statics sit between the code's end and the font atlas: the
   code stops near 0x6a00, the atlas starts at 0xaf00 — the layout
   leaves slack at both ends so code growth cannot clobber data )
-|6a90 @ring $200 ( 128 four-byte page-return entries, pages.tal's cap )
 |6c90 @docstack $400
 |7090 @hitbox $300
 |7390 @toc/ent $200 ( the current page's 9 entries in a 36-byte stride: off-hi, off-lo, level, then the NUL-terminated text (32 chars) — the drawer re-streams per page, reader.md 5.4 )
@@ -91,4 +90,5 @@
 @work/author $20 ( the binding row's author, 0-length = unknown )
 @work/an $1
 |8d20 @stat-buf $4 ( the file stat's landing: 5.2's type byte rides first )
+|8d30 @ring $200 ( 128 four-byte page-return entries, pages.tal's cap — relocated out of the code image: the vendored regex's compile loop lives at the old 0x6a90 slot and every page-turn's ring write clobbered it mid-pattern )
 |c000 @docwin $4000

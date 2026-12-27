@@ -34,7 +34,11 @@
 		DUP #73 EQU ?&sel-snarf
 		DUP #70 EQU ?&sel-plumb
 		DUP #65 EQU ?&sel-annotate
-		POP
+		( no selection verb matched: the reading dispatch owns the
+		  key — it arrives with the key still on the stack, so no pop
+		  here; a pop made every other highlight-mode key fault the
+		  dispatch's first DUP on an empty stack and leak the call
+		  frame as return-stack residue )
 		!&plain
 			( landing pad: the fork's label recording lags the emission
 			  after a conditional, so this dispatch lands three bytes early )
