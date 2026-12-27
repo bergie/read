@@ -1,0 +1,125 @@
+(
+@|References )
+
+@refs/get-type ( token* type* -- addr* )
+	,&type STR2
+	name/unpack syms/find-alloc syms/is-declared ?{
+		DUP2 rom/get-head
+		( addr* ) /<push-short>
+		( symbol* ) /<push-short>
+		( type-fn* ) [ LIT2 &type $2 ] /<push-short> }
+	( | mark as used )
+	.SymType/used syms/set-flag LDA2 JMP2r
+
+@refs/<push-short> ( value* -- )
+	[ LIT2 &+ptr =&mem ] INC2k INC2 ,&+ptr STR2
+	DUP2 ;&memend LTH2 ?{
+		POP2 ;&mem
+		( ! ) ;dict/References info/<error-exceeded> }
+	STA2
+	JMP2r
+
+@refs/get-abs ( label* -- addr )
+	;&handle-abs /get-type NIP JMP2r
+
+@refs/get-abs2 ( label* -- addr* )
+	;&handle-abs2 !/get-type
+
+@refs/get-rel ( label* -- distance )
+	;&handle-rel /get-type INC2k ORA ?{
+		( undefined ) POP2 #00 JMP2r }
+	rom/get-head /get-distance syms/byte-distance NIP JMP2r
+
+@refs/get-rel2 ( label* -- distance* )
+	;&handle-rel2 /get-type rom/get-head !/get-distance
+
+@refs/<resolve-all> ( -- )
+	,&+ptr LDR2 ;&mem
+	&>l
+		GTH2k ?{ POP2 POP2 JMP2r }
+		DUP2 ;info/ref STA2
+		DUP2k #0004 ADD2 LDA2
+		( ref* <> ) JSR2
+		( ) #0006 ADD2 !/>l
+
+@refs/resolve-sym ( ref* -- ref* sym/addr* )
+	LDA2k rom/<set-head>
+	( ref* sym* ) INC2k INC2 LDA2 syms/is-defined ?{
+		( ! ) ;dict/invalid !info/<error-resolution> }
+	( ref* sym/addr* ) LDA2 JMP2r
+
+@refs/handle-abs ( ref* -- )
+	/resolve-sym NIP2 NIP !rom/<write-byte>
+
+@refs/handle-abs2 ( ref* -- )
+	/resolve-sym NIP2 !rom/<write-short>
+
+@refs/handle-rel ( ref* -- )
+	/distance /byte-distance NIP !rom/<write-byte>
+
+@refs/handle-rel2 ( ref* -- )
+	/distance !rom/<write-short>
+
+@refs/distance ( ref* -- distance* )
+	/resolve-sym SWP2 LDA2
+	( >> )
+
+@refs/get-distance ( a* b* -- distance* )
+	INC2 INC2 SUB2 JMP2r
+
+@refs/byte-distance ( addr* -- addr* )
+	DUP2 #0080 ADD2 POP ?{ JMP2r }
+	( ! ) ;dict/too-far !info/<error-resolution>
+
+@refs/<record-scope> ( sym* -- )
+	POP2 JMP2r
+
+(
+@|Rom )
+
+@rom/<write-str> ( str* -- )
+	;&<write-byte> !for-each
+
+@rom/<write-opcode> ( str* -- )
+	opcodes/parse !/<write-byte>
+
+@rom/<write-lithex> ( str* -- )
+	str/len #02 NEQ #50 SFT #80 ORA /<write-byte>
+	( >> )
+
+@rom/<write-rawhex> ( str* -- )
+	str/is-hex #00 EQU ?{
+		str/len DUP #02 NEQ ?{ POP str/hex NIP !/<write-byte> }
+		#04 NEQ ?{ str/hex !/<write-short> } }
+	POP2 ;dict/invalid ;dict/Number !info/<error-token>
+
+@rom/<write-call> ( str* opc -- )
+	/<write-byte>
+	refs/get-rel2
+	( >> )
+
+@rom/<write-short> ( short* -- )
+	SWP /<write-byte>
+	( >> )
+
+@rom/<write-byte> ( byte -- )
+	STHk [ LIT2 &head 0100 ] INC2k ,&head STR2
+	STHr #00 EQU ?{
+		DUP2 [ LIT2 &boundary 00ff ] LTH2 ?{ DUP2 ,&boundary STR2 } }
+	( | test zero-page )
+	OVR ?/<put>
+	POP2 POP
+	( ! ) ;dict/zero-page ;dict/Writing !info/<error-token>
+
+@rom/get-head ( -- addr* )
+	,&head LDR2 JMP2r
+
+@rom/<set-head-rel> ( addr* -- )
+	/get-head ADD2
+	( >> )
+
+@rom/<set-head> ( addr* -- )
+	,&head STR2
+	JMP2r
+
+~scripts/drifblim/core-stdlib.tal

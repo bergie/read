@@ -1,0 +1,193 @@
+@prompt-goto-run ( -- )
+	( the tail: a percent ? the last byte sits at prompt/n - 1 )
+	;prompt/n LDA #01 SUB #00 SWP ;prompt-buf ADD2 LDA #25 EQU ?&pct
+	( the ordinal: the decimal after the prefix, the length the rest )
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	;prompt/n LDA ;pr/base LDA SUB #00 SWP
+	;dec-parse JSR2
+	DUP2 #0000 EQU2 ?&invalid
+	;prompt-close JSR2
+	( the origin rides the ring before the jump )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
+	;pages-goto JSR2
+	JMP2r
+	&pct
+		( the count: the decimal up to the tail — the length passes
+		  as the byte ;dec-parse JSR2 pops, NIP drops the short's high byte )
+		;prompt-buf ;pr/base LDA #00 SWP ADD2
+		;prompt/n LDA #00 SWP ;pr/base LDA #00 SWP SUB2 #0001 SUB2
+		;dec-parse JSR2
+		DUP2 #0000 EQU2 ?&invalid
+		;prompt-close JSR2
+		;prompt-goto-pct JSR2
+		JMP2r
+	&invalid
+		POP2
+		;m-badpg ;str-len JSR2 ;toast-show JSR2
+	JMP2r
+
+( n* -- : the percent tail: the byte offset = the size times the count
+  over 100, then the straight seek. The origin rides the ring only
+  after the parse. )
+@prompt-goto-pct ( n* -- )
+	( the count parks while the size pair pushes under it — the mul's
+	  shape is size-lo, size-hi, count on top. rg/s is free: no ring op
+	  runs between here and the seek's push. )
+	;rg/s STA
+	;doc/size-lo LDA2
+	;doc/size-hi LDA2
+	;rg/s LDA
+	;pr-mul100 JSR2
+	;pr-div100 JSR2
+	( the origin rides the ring before the jump )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
+	;pages-seek JSR2
+	JMP2r
+
+( size-lo size-hi n^ -- rlo rhi : the 32-bit size times a 0..100
+  count, MSB-first shift-add over the 64-bit block helpers. The
+  accumulator is the pg/c block (four shorts, the top two zeroed —
+  the 32-bit result rides the low pair); the addend block stages the
+  size in spool-buf. The scratch is not live across this call. )
+@pr-mul100 ( size-lo size-hi n^ -- rlo rhi )
+	;pg/a STA
+	( the addend block: the size, then two zero shorts )
+	;spool-buf INC2 INC2 STA2
+	;spool-buf STA2
+	#0000 ;spool-buf #0004 ADD2 STA2
+	#0000 ;spool-buf #0006 ADD2 STA2
+	( the accumulator zeroed )
+	#0000 ;pg/c STA2
+	#0000 ;pg/d STA2
+	#0000 ;pg/e STA2
+	#0000 ;pg/f STA2
+	( the count's bits 6..0, MSB first )
+	#40
+	&bits
+		( the acc doubles )
+		;pg/c ;shl-64 JSR2
+		( the count's bit set ? acc += the size )
+		DUP ;pg/a LDA AND ?&take
+		!&shift
+		&take
+			;spool-buf ;pg/c ;add-64 JSR2
+		&shift
+			( the mask halves )
+			#01 SFT DUP ?&bits
+	POP
+	( the 32-bit result rides the block's low pair )
+	;pg/c LDA2
+	JMP2r
+
+( lo* hi* -- qlo qhi : the 32-bit divide by 100, the in-place
+  shift-subtract long division over the pg/c block's low pair: the
+  value parks in the block's high shorts, the quotient bits fill the
+  vacated low bits as the block shifts left. The remainder byte lives
+  in pg/a — it never passes 199. )
+@pr-div100 ( slo shi -- qlo qhi )
+	#00 ;pg/a STA
+	#0000 ;pg/c STA2
+	#0000 ;pg/d STA2
+	;pg/f STA2
+	;pg/e STA2
+	#0020 #00
+	&bits
+		( rem = rem<<1 | the block's top bit )
+		;pg/a LDA #01 SFT
+		;pg/f LDA #80 AND #07 SFT ORA
+		;pg/a STA
+		( the block shifts left )
+		;pg/c ;shl-64 JSR2
+		( rem >= 100 ? rem -= 100 and the quotient's bit sets )
+		;pg/a LDA #64 LTH ?&nosub
+			#64 ;pg/a SUB
+			#01 ;pg/c ORA
+		&nosub
+		INC
+		DUP #20 LTH ?&bits
+	POP
+	( the quotient rides the block's low pair )
+	;pg/c LDA2
+	JMP2r
+
+( -- : run the search line: compile the pattern with the vendored
+  regex module, then walk the document stream forward from the current
+  ;page JSR2 start in 0x200-byte chunks — the ≤511-byte staging, a pattern
+  straddling a boundary is found on the next walk, the documented
+  limitation. The first hit seeks the ;view JSR2 to the match's ;page JSR2 and
+  parks the span in the overlay table, inverted. A compile failure
+  toasts the engine's message and keeps the line open. The zero-page
+  pattern persists for n/N, reader.md 5.4. )
+@prompt-search-run ( -- )
+	( the pattern: the line after the prefix, NUL-terminated — and
+	  persisted for the bare-Enter reuse )
+	#00 ;prompt-buf ;prompt/n LDA #00 SWP ADD2 STA
+	( the persist: the line after the prefix → pat-buf, the rest len )
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	;pat-buf
+	;prompt/n LDA ;pr/base LDA SUB #00 SWP
+	;mem-cpy JSR2
+	( the compile: the engine answers the regex or sets rx-error )
+	;prompt-buf ;pr/base LDA #00 SWP ADD2
+	compile
+	;rx-error LDA ?&invalid
+	( the compiled regex parks in pg/e for the search )
+	;pg/e STA2
+	( the window: NUL-terminate at the valid length — the byte sits
+	  inside the window's own 32 KB, refilled by the next ;doc-ensure JSR2 )
+	#00
+	;docwin ;doc/wlen LDA2 ADD2
+	STA
+	( the search: the window as the string, the compiled regex )
+	;docwin ;pg/e LDA2 rx-search ?&hit
+	( no hit ? the toast, the view stays )
+	;m-nohit ;str-len JSR2 ;toast-show JSR2
+	JMP2r
+	&hit
+	( the match: the window-relative span → the absolute offset →
+	  the seek lands on the match's ;page JSR2; the origin rides the ring
+	  first so `b` undoes the search jump, reader.md 5.4 )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
+	;search-start LDA2 ;docwin SUB2
+	;doc/ws-lo LDA2 ADD2
+	( the seek wants the 32-bit pair: the match's hi word = 0 )
+	#0000
+	;pages-seek JSR2
+	JMP2r
+	&invalid
+		;rx-error-msg LDA2 ;str-len JSR2 ;toast-show JSR2
+	JMP2r
+
+@m-nohit "No 20 "matches 00
+
+( -- : paint the open prompt over the bottom indicator row: the line
+  in video inversion. A closed ;prompt JSR2 paints nothing. )
+@prompt-paint ( -- )
+	;pr/mode LDA #00 EQU ?&done
+	( the bottom row: y0 + rows )
+	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2
+	;pc/y STA2
+	( the inverted band across the row )
+	#00 ;pc/j STA
+	&band
+		;pc/j LDA #00 SWP
+		;sys/w LDA2 #0008 DIV2
+		LTH2 ?&band-put
+		!&band-done
+		&band-put
+			;pc/j LDA #00 SWP #0008 MUL2
+			.Screen/x DEO2
+			;pc/y LDA2 #0010 MUL2 .Screen/y DEO2
+			;gfx-solid .Screen/addr DEO2
+			#41 .Screen/sprite DEO
+			;pc/j LDA INC ;pc/j STA
+			!&band
+	&band-done
+	( the line: x0, the buffer's bytes, style 0x81 = inverted ink )
+	;view/x0 LDA2
+	;pc/y LDA2
+	#81
+	;prompt-buf
+	;paint-str JSR2
+	&done
+	JMP2r

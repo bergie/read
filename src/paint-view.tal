@@ -1,0 +1,183 @@
+@paint-clear ( -- )
+	#00 ;pc/i STA
+	&clear-rows
+		;pc/i LDA ;view/rows LDA LTH ?&clear-row
+		!&clear-done
+		&clear-row
+			#00 ;pc/j STA
+			&clear-cols
+				;pc/j LDA #00 SWP ;view/cols LDA2 LTH2 ?&clear-cell
+				!&clear-next
+				&clear-cell
+					;view/x0 LDA2 ;pc/j LDA #00 SWP ADD2
+					#0008 MUL2
+					.Screen/x DEO2
+					;view/y0 LDA2 ;pc/i LDA #00 SWP ADD2
+					#0010 MUL2
+					.Screen/y DEO2
+					;gfx-solid .Screen/addr DEO2
+					#40 .Screen/sprite DEO
+					( the solid is an 8x8 tile: the second draw covers the
+					  cell's lower half, else stale glyph bottoms survive in
+					  any cell a repaint leaves empty )
+					.Screen/y DEI2 #0008 ADD2 .Screen/y DEO2
+					#40 .Screen/sprite DEO
+					;pc/j LDA INC ;pc/j STA
+					!&clear-cols
+			&clear-next
+				;pc/i LDA INC ;pc/i STA
+				!&clear-rows
+	&clear-done
+	JMP2r
+
+( -- : clear the content region, then run the layout with painting )
+@paint-page ( -- )
+	;paint-clear JSR2
+	( the run paints through the layout painter — the hitbox table
+	  and the target arena belong to this ;page JSR2's pass alone )
+	;link-reset JSR2
+	;paint-cell ;lay/paint STA2
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;layout-run JSR2
+	( the run's end is the next page's start )
+	SWP2 ;page/next-lo STA2
+	;page/next-hi STA2
+	( the gutter glyphs ride the resolved spans — 11.5 )
+	;paint-gutter JSR2
+	JMP2r
+
+( -- : the header band — a toast over the title, indicator at the
+  right )
+@paint-header ( -- )
+	( the solid band: one cell row of ink across the screen )
+	#00 ;pc/j STA
+	&band
+		;pc/j LDA #00 SWP
+		;sys/w LDA2 #0008 DIV2
+		LTH2 ?&band-put
+		!&band-done
+		&band-put
+			;pc/j LDA #00 SWP #0008 MUL2
+			.Screen/x DEO2
+			#0000 .Screen/y DEO2
+			;gfx-solid .Screen/addr DEO2
+			#41 .Screen/sprite DEO
+			;pc/j LDA INC ;pc/j STA
+			!&band
+	&band-done
+	( the toast rides over the title when set )
+	;toast/n LDA #00 EQU ?&title
+		#0001 #0000 #80 ;toast-buf ;paint-str JSR2
+		!&with-indicator
+	&title
+		;paint-title JSR2
+		;title/len LDA #00 EQU ?&app-name
+		#0001 #0000 #80 ;title-buf ;paint-str JSR2
+		!&with-indicator
+		&app-name
+			#0001 #0000 #80 ;app-name ;paint-str JSR2
+	&with-indicator
+		;paint-indicator JSR2
+	JMP2r
+
+( -- : build p.N/M in fmt-b, paint it right-aligned in the band )
+@paint-indicator ( -- )
+	#70 ;fmt-b STA
+	#2e ;fmt-b INC2 STA
+	;page/ord LDA2
+	;fmt-b INC2 INC2
+	;dec-store JSR2
+	;pc/i STA
+	( the slash )
+	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2
+	;pc/xx STA2
+	#2f
+	;pc/xx LDA2
+	STA
+	;page/total LDA2
+	;fmt-b INC2 INC2 #00 ;pc/i LDA ADD2 INC2
+	;dec-store JSR2
+	;pc/k STA
+	( the percent: the page ratio ord x 100 / total -- pure 16-bit
+	  math, clamped at 655 pages (655 x 100 = 65535); absent or
+	  oversized totals skip the percent, the ;page JSR2 pair still orients )
+	#00 ;pc/j STA
+	;page/total LDA2
+	DUP2 #0000 EQU2 ?&pct-skip
+	DUP2 #028f GTH2 ?&pct-skip
+	;page/ord LDA2 #0064 MUL2 SWP2 DIV2
+	!&pct-store
+	&pct-skip
+	POP2
+	!&pct-len
+		&pct-store
+	( the ratio parks; the append position -- past the total's
+	  digits -- parks too; STA wants the value under the address, so
+	  each write names its address )
+	;pc/ga STA2
+	;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
+	;pc/xx STA2
+	( the separator: space, middle dot, space -- the dot degrades to
+	  a space on the compact atlas cut )
+	#20 ;pc/xx LDA2 STA
+	#b7 ;pc/xx LDA2 INC2 STA
+	#20 ;pc/xx LDA2 INC2 INC2 STA
+	( the digits land at pos+3 -- the value under the destination;
+	  the sign rides over ;dec-store JSR2's terminator, a fresh terminator
+	  after it )
+	;pc/xx LDA2 INC2 INC2 INC2
+	;pc/ga LDA2 SWP2 ;dec-store JSR2
+	;pc/j STA
+	#25 ;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
+	#0003 ADD2 #00 ;pc/j LDA ADD2 STA
+	#00 ;fmt-b #00 ;pc/i LDA ADD2 #0003 ADD2 #00 ;pc/k LDA ADD2
+	#0004 ADD2 #00 ;pc/j LDA ADD2 STA
+	&pct-len
+	( the length: p., dot, slash, the numbers, then -- when the
+	  percent exists -- the separator, the digits and the sign. The
+	  old length missed the slash, shifting the alignment a cell )
+	;pc/i LDA INC INC INC ;pc/k LDA ADD
+	;pc/j LDA ?&with-pct
+	!&len-done
+	&with-pct
+	;pc/j LDA ADD
+	#04 ADD
+	&len-done
+	;pc/j STA
+	( the cell x: header cells minus the text minus one )
+	;sys/w LDA2 #0008 DIV2
+	#00 ;pc/j LDA SUB2 #0002 SUB2
+	#0000
+	#80
+	;fmt-b
+	;paint-str JSR2
+	JMP2r
+
+( -- : the indicator row under the content: three softkeys )
+@paint-bar $2 ( the ROM's bottom-bar hook, 0 = none )
+
+@paint-bottom ( -- )
+	( the bottom cell row: y0 + rows )
+	;view/y0 LDA2 ;view/rows LDA #00 SWP ADD2
+	;pc/y STA2
+	( links at the left )
+	#0001
+	;pc/y LDA2
+	#00
+	;sk-links
+	;paint-str JSR2
+	( info near the middle )
+	;view/cols LDA2 #0002 DIV2 #0001 SUB2
+	;pc/y LDA2
+	#00
+	;sk-info
+	;paint-str JSR2
+	( quit at the right )
+	;view/cols LDA2 #0004 SUB2
+	;pc/y LDA2
+	#00
+	;sk-quit
+	;paint-str JSR2
+	JMP2r
+
+@sk-links "Links 00
+~src/paint-misc.tal

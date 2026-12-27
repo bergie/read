@@ -1,0 +1,152 @@
+@inline-sep ( b^ -- )
+	;inl/state LDA
+	DUP #01 EQU ?&content
+	DUP #03 EQU ?&content
+	DUP #02 EQU ?&drop
+	DUP #05 EQU ?&url-sep
+	( the state byte and the separator byte both drop )
+	POP POP
+	;inline-flush JSR2
+	JMP2r
+	&url-sep
+		POP POP
+		( the bare autolink ends at whitespace: mark the target )
+		#00 ;inl/state STA
+		#01 ;inl/pending STA
+		;inline-flush JSR2
+		JMP2r
+	&content
+		POP
+		;inline-byte JSR2
+		JMP2r
+	&drop
+		POP POP
+		JMP2r
+
+( -- : end of line — flush the word and cancel any open label state )
+@inline-newline ( -- )
+	;inline-flush JSR2
+	#00 ;inl/state STA
+	#00 ;inl/em STA
+	#00 ;inl/emp STA
+	JMP2r
+
+( b^ -- : buffer a byte with the current run style )
+@inline-put ( b^ -- )
+	;lay/style LDA
+	( fall through )
+@inline-put-st ( b^ st^ -- )
+	;lay/w LDA #5e LTH ?&room
+	POP2
+	JMP2r
+	&room
+		( the first byte fixes the word start offset )
+		;lay/w LDA #00 EQU ?&first
+		!&store
+		&first
+			;lay/plo LDA2 ;lay/wlo STA2
+			;lay/phi LDA2 ;lay/whi STA2
+		&store
+		STH
+		;lay-wstyle ;lay/w LDA #00 SWP ADD2
+		( the style is one byte: park the address in tmp/p so the STA
+		  sees value-under-address, the same shape as the char store
+		  below — tmp/p is walk-safe and, unlike inl/tmp, not the link
+		  capture buffer )
+		;tmp/p STA2
+		STHr
+		;tmp/p LDA2
+		STA
+		( remember the last buffered byte for boundary checks )
+		DUP ;inl/emp STA
+		;lay-word ;lay/w LDA #00 SWP ADD2
+		STA
+		;lay/w LDA INC ;lay/w STA
+		JMP2r
+
+( -- : emit the buffered word through the layout cell painter )
+@inline-flush ( -- )
+	;lay/w LDA #00 EQU ?&empty
+	( the word wrap: a word crossing the column edge moves to the
+	  next visual row before its cells or hitbox land )
+	;lay/x LDA ;lay/w LDA ADD
+	#00 SWP ;view/cols LDA2 LTH2 ?&wrap-ok
+	;lay-row JSR2
+	#00 ;lay/x STA
+	&wrap-ok
+	( register the hitbox before the run when a target waits and the
+	  word carries link or image styling — the count-mode walks (;page JSR2
+	  estimation) never register: the paint pass owns the hitbox table )
+	;inl/pending LDA #00 EQU ?&emit
+	;lay/paint LDA2 #0000 EQU2 ?&clear
+	;word-has-link JSR2 ?&reg
+	!&clear
+	&reg
+		;lay/x LDA #00 SWP
+		;lay/y LDA #00 SWP
+		;lay/w LDA #00 SWP
+		;word-kind JSR2
+		;inl/tmp ;inl/tn LDA
+		;link-add JSR2
+	&clear
+		#00 ;inl/pending STA
+	&emit
+		( the cell position starts at the word start )
+		;lay/wlo LDA2 ;lay/clo STA2
+		;lay/whi LDA2 ;lay/chi STA2
+		#00 ;inl/i STA
+		&cells
+			;inl/i LDA ;lay/w LDA LTH ?&cell
+			!&done
+			&cell
+				;lay-word ;inl/i LDA #00 SWP ADD2 LDA
+				;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
+				( spans land in the search slice; plain cells paint direct )
+				;lay-cell JSR2
+				&adv
+				;lay-cstep JSR2
+				;inl/i LDA INC ;inl/i STA
+				!&cells
+	&done
+		#00 ;lay/w STA
+	JMP2r
+	&empty
+		JMP2r
+
+( -- f^ : does the buffered word carry link or image styling ? )
+@word-has-link ( -- f^ )
+	#00 ;inl/i STA
+	&scan
+		;inl/i LDA ;lay/w LDA LTH ?&byte
+		#00
+		JMP2r
+		&byte
+			;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
+			DUP #08 AND ?&yes
+			DUP #20 AND ?&yes
+			POP
+			;inl/i LDA INC ;inl/i STA
+			!&scan
+	&yes
+		POP
+		#01
+	JMP2r
+
+( -- k^ : the hitbox kind: image when the word carries the img bit )
+@word-kind ( -- k^ )
+	#00 ;inl/i STA
+	&scan
+		;inl/i LDA ;lay/w LDA LTH ?&byte
+		#00
+		JMP2r
+		&byte
+			;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
+			DUP #20 AND ?&img
+			POP
+			;inl/i LDA INC ;inl/i STA
+			!&scan
+	&img
+		( the style byte loaded for the mask check drains here )
+		POP
+		#01
+	JMP2r

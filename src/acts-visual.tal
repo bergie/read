@@ -1,0 +1,156 @@
+	&visual
+		POP
+		;hl/on LDA #00 EQU ?&vis-new
+		( already in a selection mode: back to reading )
+		;hl-esc JSR2
+		JMP2r
+		&vis-new
+			;hl-cursor-enter JSR2
+			;paint-view JSR2
+			JMP2r
+	&hl-toggle
+		POP
+		( the cursor mode: the anchor drops at the cursor and the
+		  arrows extend; from the reading view the cursor first parks
+		  at the middle visible row )
+		;hl/on LDA #01 EQU ?&hl-mark
+		;hl/on LDA #02 EQU ?&hl-off
+			;hl-enter JSR2
+			;paint-view JSR2
+			JMP2r
+		&hl-mark
+			;hl-mark JSR2
+			;paint-view JSR2
+			JMP2r
+		&hl-off
+			;hl-esc JSR2
+			JMP2r
+	&enter
+		POP
+		( highlight mode: Enter saves the selection as a highlight
+		  record — 5.7's Save; outside it the focus activates )
+		;hl/on LDA #00 EQU ?&ent-act
+			;hl-capture JSR2
+			;ann-w-compose JSR2 ?&ent-ok
+				;m-noplumb ;str-len JSR2 ;toast-show JSR2
+				JMP2r
+			&ent-ok
+				#00 ;ann-w/kind STA
+				;ann-w-fields JSR2
+				;ann-w-save JSR2 ?&ent-saved
+					;m-noplumb ;str-len JSR2 ;toast-show JSR2
+					JMP2r
+				&ent-saved
+					#00 ;hl/on STA
+					;m-hl-saved ;str-len JSR2 ;toast-show JSR2
+					JMP2r
+		&ent-act
+			;link/focus LDA #ff NEQ ?&ent-act2
+			JMP2r
+		&ent-act2
+			;link/focus LDA ;link-activate JSR2
+			JMP2r
+	&search
+		POP
+		;prompt-open-search JSR2
+		JMP2r
+	&links
+		POP
+		;m-links ;str-len JSR2 ;toast-show JSR2
+		JMP2r
+	&info
+		POP
+		;m-info ;str-len JSR2 ;toast-show JSR2
+		JMP2r
+	&toc
+		POP
+		( the drawer opens: the ToC scan, reader.md 5.4 )
+		;toc-open JSR2
+		JMP2r
+	&margin
+		POP
+		( the cycle: on, off, flyleaf — 11.8; entering the flyleaf
+		  closes a live selection, its page is gone. Each taken branch
+		  drops the mode byte the compare chain leaves under it )
+		;margin/mode LDA
+			( the compares are asymmetric: the first DUP's copy survives
+			  its EQU, so margin-off pops the leftover mode; the second
+			  EQU consumes the mode as its own operand — the leaf branch
+			  and the fall-through run on an empty stack )
+			DUP #00 EQU ?&margin-off
+			#01 EQU ?&margin-leaf
+				( two: back to on )
+				#00 ;margin/mode STA
+				!&margin-paint
+			( landing pad: the fork's label lag, one conditional later )
+			#00 POP
+		&margin-off
+			POP
+			#01 ;margin/mode STA
+			!&margin-paint
+			( landing pad: the same lag, one conditional later )
+			#00 POP
+		&margin-leaf
+			;hl-esc JSR2
+			#02 ;margin/mode STA
+		&margin-paint
+			;paint-view JSR2
+			JMP2r
+	&goto
+		POP
+		;prompt-open-goto JSR2
+		JMP2r
+	&help
+		POP
+		;m-help ;str-len JSR2 ;toast-show JSR2
+		JMP2r
+	&plumb
+		POP
+		;m-plumb ;str-len JSR2 ;toast-show JSR2
+		JMP2r
+
+( b^ -- : controller buttons — the arrows move the selection's
+  cursor when a selection mode is on; the rest page )
+@acts-button ( b^ -- )
+	;hl/on LDA #00 EQU ?&page
+	DUP #10 AND ?&hl-up
+	DUP #20 AND ?&hl-down
+	DUP #40 AND ?&hl-left
+	DUP #80 AND ?&hl-right
+	POP
+	JMP2r
+	&hl-up
+		POP
+		#03 ;hl-row JSR2
+		;paint-view JSR2
+		JMP2r
+	&hl-down
+		POP
+		#02 ;hl-row JSR2
+		;paint-view JSR2
+		JMP2r
+	&hl-left
+		POP
+		#ff ;hl-cursor JSR2
+		;paint-view JSR2
+		JMP2r
+	&hl-right
+		POP
+		#01 ;hl-cursor JSR2
+		;paint-view JSR2
+		JMP2r
+	&page
+	DUP #10 AND ?&up
+	DUP #20 AND ?&down
+	DUP #40 AND ?&up
+	DUP #80 AND ?&down
+	POP
+	JMP2r
+	&up
+		POP
+		;pages-prev JSR2
+		JMP2r
+	&down
+		POP
+		;pages-next JSR2
+	JMP2r

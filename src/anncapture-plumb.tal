@@ -1,0 +1,108 @@
+@sel-plumb ( -- ok^ )
+	( the message head: the to: key )
+	;plumb-to ;spool-buf #0003 ;mem-cpy JSR2
+	( the scheme probe: the raw span's head — 1..10 letters then a
+	  colon — names the destination; the walk never passes the span's
+	  end, so text past the selection never names it )
+	#00 ;plumb-sel/dl STA
+	;docwin ;hl/a-lo LDA2 ADD2
+	( the window address parks twice: STA2 consumes it )
+	DUP2 ;tmp/b STA2
+	;tmp/c STA2
+	&sc
+		( the head cap: 11 bytes )
+		;tmp/b LDA2 ;tmp/c LDA2 SUB2 #000b GTH2 ?&sc-done
+		( never past the span's end: a 64K-spanning extent always
+		  contains the head, else the delta compares against b-a )
+		;hl/b-hi LDA #00 NEQ ?&sc-byte
+		;tmp/b LDA2 ;tmp/c LDA2 SUB2
+		;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
+		GTH2 ?&sc-done
+		&sc-byte
+		( the head byte: a colon ends the scheme, a letter walks on )
+		;tmp/b LDA2 LDA
+		DUP #3a EQU ?&sc-colon
+		DUP #41 LTH ?&sc-no
+		DUP #7a GTH ?&sc-no
+		DUP #5b LTH ?&sc-adv
+		DUP #61 LTH ?&sc-no
+		&sc-adv
+			POP
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&sc
+		&sc-no
+			POP
+			!&sc-done
+		&sc-colon
+			POP
+			( the head length 1..10 ? )
+			;tmp/b LDA2 ;tmp/c LDA2 SUB2
+			DUP2 #0000 EQU2 ?&sc-done-dd
+			DUP2 #000b GTH2 ?&sc-done-dd
+			( the dest: the head letters at spool+3, dl = the length )
+			NIP ;plumb-sel/dl STA
+			;tmp/c LDA2 ;spool-buf #0003 ADD2
+			;plumb-sel/dl LDA #00 SWP
+			;mem-cpy JSR2
+			!&dest
+		&sc-done-dd
+			POP
+		&sc-done
+	&dest
+	( no scheme: to: edit )
+	;plumb-sel/dl LDA #00 EQU ?&dest-edit
+	!&dest-len
+	&dest-edit
+		;plumb-edit ;spool-buf #0003 ADD2 #0004 ;mem-cpy JSR2
+		#04 ;plumb-sel/dl STA
+	&dest-len
+	( the header's newline, then the blank line's own )
+	#0a ;spool-buf #0003 ADD2 ;plumb-sel/dl LDA #00 SWP ADD2 STA
+	#0a ;spool-buf #0003 ADD2 ;plumb-sel/dl LDA #00 SWP INC2 ADD2 STA
+	( the body: the raw span, clamped to the stage's head room —
+	  the cap = $200 - 5 - dl )
+	;docwin ;hl/a-lo LDA2 ADD2 ;tmp/b STA2
+	( the cap )
+	#0200 #0005 SUB2 ;plumb-sel/dl LDA #00 SWP SUB2
+	;tmp/d STA2
+	( the span's length: a 64K-spanning extent clamps to the cap )
+	;hl/b-hi LDA #00 EQU ?&n-cmp
+		;tmp/d LDA2 ;plumb-sel/n STA2
+		!&body
+	&n-cmp
+	;hl/b-lo LDA2 ;hl/a-lo LDA2 SUB2
+	DUP2 ;tmp/d LDA2 LTH2 ?&n-ok
+		POP2
+		;tmp/d LDA2
+		;plumb-sel/n STA2
+		!&body
+	&n-ok
+	;plumb-sel/n STA2
+	&body
+	( an empty selection sends nothing )
+	;plumb-sel/n LDA2 #0000 EQU2 ?&ok
+	( the body copy: docwin+a .. +n at spool+5+dl )
+	;tmp/b LDA2
+	;spool-buf #0005 ADD2 ;plumb-sel/dl LDA #00 SWP ADD2
+	;plumb-sel/n LDA2
+	;mem-cpy JSR2
+	( one write carries one complete message )
+	#0005 ;plumb-sel/dl LDA #00 SWP ADD2 ;plumb-sel/n LDA2 ADD2
+	.File1/length DEO2
+	;plumb-path .File1/name DEO2
+	;spool-buf .File1/write DEO2
+	.File1/success DEI2 #0000 GTH2
+	JMP2r
+	&ok
+	#01
+	JMP2r
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP

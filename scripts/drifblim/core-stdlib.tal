@@ -1,0 +1,192 @@
+(
+@|Stdlib )
+
+@for-each ( data* byte-fn* -- )
+	STH2
+	&>w
+		LDAk DUP ?{ POP POP2 POP2r JMP2r }
+		STH2kr
+		( byte <> ) JSR2 INC2 !/>w
+
+@u8/ascii ( u8 -- h l )
+	DUP #04 SFT /hexc SWP
+	( >> )
+
+@u8/hexc ( hex -- char )
+	#0f AND DUP #09 GTH #27 MUL ADD LIT "0 ADD JMP2r
+
+@chex ( addr* -- addr* <val> )
+	LDAk
+	( dec ) [ LIT "0 ] SUB DUP #09 GTH ?{ JMP2r }
+	( hex ) #27 SUB DUP #0a SUB #05 GTH ?{ JMP2r }
+	( nil ) POP #ff JMP2r
+
+@str/hex ( str* -- value* )
+	[ LIT2r 0000 ]
+	&>wh
+		[ LITr 40 ] SFT2r chex [ LITr 00 ] STH
+		ADD2r INC2 LDAk ?/>wh
+	POP2 STH2r JMP2r
+
+@str/len ( str* -- str* length )
+	DUP2
+	&>wl
+		LDAk ?{ OVR2 SUB2 NIP JMP2r }
+		INC2 !/>wl
+
+@str/is-hex ( str* -- str* f )
+	DUP2
+	&>wih
+		chex INC ?{ LDA #00 EQU JMP2r }
+		INC2 !/>wih
+
+@str/cmp ( a* b* -- f )
+	STH2
+	&>wc
+		LDAk ?{ &d LDA LDAr STHr EQU JMP2r }
+		LDAk LDAkr STHr NEQ ?/d
+		INC2 INC2r !/>wc
+
+@str/cmp3 ( a* b* -- f )
+	STH2
+	LDAkr LDAk STHr NEQ ?{ INC2r INC2 }
+	LDA2r LDA2 STH2r EQU2 JMP2r
+
+(
+@|Info )
+
+@info/<error-resolution> ( adj* -- )
+	;dict/Reference /<print-ws>
+	/<print>
+	;dict/spacer /<print>
+	( ref* sym* ) [ LIT2 &ref $2 ] INC2k INC2 LDA2
+	( ref* sym/name* ) #0004 ADD2 LDA2 !/<print-lb>
+
+@info/<error-exceeded> ( topic* -- )
+	;dict/exceeded SWP2 !/<error-token>
+
+@info/<error-token-sym> ( adj* -- )
+	;dict/Symbol
+	( >> )
+
+@info/<error-token> ( adj* topic* -- )
+	/<print-ws>
+	/<print>
+	;dict/spacer /<print>
+	;token/buf /<print>
+	;token/line LDA2 ;scope/buf
+	( >> )
+
+@info/<print-location> ( line* scope* -- )
+	;dict/in /<print>
+	/<print>
+	LIT ": /<emit>
+	/<pdec>
+	error/<set>
+	#0a !/<emit>
+
+@info/<print-lb> ( str* -- )
+	/<print>
+	#0a !/<emit>
+
+@info/<print-ws> ( str* -- )
+	/<print>
+	#20 !/<emit>
+
+@info/<print> ( str* -- )
+	;&<emit> !for-each
+
+@info/<pdec> ( short* -- )
+	[ LIT2r ff00 ]
+	&>read
+		#000a DIV2k STH2k MUL2 SUB2 STH2r INCr ORAk ?/>read
+	POP2
+	&>write
+		NIP #30 ADD /<emit>
+		OVRr ADDr STHkr ?/>write
+	POP2r JMP2r
+
+@error/<set> ( -- )
+	[ LIT2 01 _&+code ] STR
+	JMP2r
+
+@error/get ( -- err )
+	[ LIT &+code $1 ] JMP2r
+
+(
+@|Dict )
+
+@dict/get-ptr ( -- ptr* )
+	,&+ptr LDR2 JMP2r
+
+@dict/alloc ( src* -- ptr* )
+	,&+ptr LDR2 SWP2 ;&<push-byte> for-each #00
+	( >> )
+
+@dict/<push-byte> ( byte -- )
+	[ LIT2 &+ptr =&mem ] INC2k ,&+ptr STR2
+	DUP2 ;&memend LTH2 ?{
+		POP2 ;&mem
+		( ! ) ;&Dictionary info/<error-exceeded> }
+	STA
+	JMP2r
+
+@dict/assembled "Assembled 00
+	&in 20 "in 20 00
+	&bytes 20 "bytes. 0a 00
+	&unused "-- 20 "Unused
+	&spacer ": 20 00
+	&References "References 00
+	&Reference "Reference 00
+	&Symbols "Symbols 00
+	&Symbol "Symbol 00
+	&Macros "Macros 00
+	&Macro "Macro 00
+	&Name "Name 00
+	&Dictionary "Dictionary 00
+	&Number "Number 00
+	&Comment "Comment 00
+	&Writing "Writing 00
+	&exceeded "exceeded 00
+	&invalid "invalid 00
+	&duplicate "duplicate 00
+	&too-far "too 20 "far 00
+	&zero-page "zero-page 00
+	&open "open 00
+	&reset "Top 00
+
+(
+@|Buffers )
+
+@lambda/mem $100 &memend
+
+@macros/mem ( dict-name*, used, dict-body* )
+	$200 &memend
+
+@src/depth $1
+	@src/done $1
+	@src/pad $1
+	@src/read $2
+	@src/fp $2
+	@src/chunk $2
+	@src/stack ( 8 frames of [count $2, name $40] )
+	$220
+	@src/scratch $40
+
+@dict/mem ( str\0, str\0, str\0, .. )
+	$5800 &memend
+
+@refs/mem ( addr*, symbol*, type-fn* )
+	$6c00 &memend
+
+@syms/mem ( addr*, SymType, len, dict*, ?\0 )
+	$2800 &memend
+
+@rom/mem ( zeropage )
+	$100
+	&output
+(
+@|Enums )
+
+|00 @SymType/empty $1 &used $1 &declared
+

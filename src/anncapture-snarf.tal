@@ -1,0 +1,152 @@
+@hl-snarf ( -- ok^ )
+	;io-stage #f0 ;norm-dst JSR2
+	( the window cursor walks [a, b) through docwin )
+	;hl/a-lo LDA2 ;snarf/c STA2
+	#00 ;snarf/first STA
+	&feed
+		;snarf/c LDA2 ;hl/b-lo LDA2 EQU2 ?&tail
+		;docwin ;snarf/c LDA2 ADD2 LDA ;norm-byte JSR2
+		;snarf/c LDA2 INC2 ;snarf/c STA2
+		( full window: flush before the next put would drop )
+		;norm/n LDA #f0 EQU ?&flushed
+		!&feed
+		&flushed
+		;hl-snarf-slice JSR2 ?&feed
+			#00
+			JMP2r
+	&tail
+		( the tail trims, the final slice writes when anything staged )
+		;norm-done JSR2
+		;norm/n LDA #00 EQU ?&ok
+		;hl-snarf-slice JSR2 ?&ok
+			#00
+			JMP2r
+	&ok
+	#01
+	JMP2r
+
+( -- ok^ : the staged window writes as one slice — the first slice
+  replaces .snarf, the later ones append; the machine re-parks its
+  window, the stream state keeps )
+@hl-snarf-slice ( -- ok^ )
+	;snarf/first LDA #00 EQU #01 SWP SUB .File1/append DEO
+	#01 ;snarf/first STA
+	;s-snarf .File1/name DEO2
+	;norm/n LDA #00 SWP .File1/length DEO2
+	;io-stage .File1/write DEO2
+	( the success read rides the slice length — reset after )
+	.File1/success DEI2 ;norm/n LDA #00 SWP EQU2
+	;io-stage ;norm/dst STA2
+	#00 ;norm/n STA
+	JMP2r
+
+( -- : leave highlight mode without saving )
+@hl-esc ( -- )
+	#00 ;hl/on STA
+	#ff ;link/focus STA
+	;paint-view JSR2
+	JMP2r
+
+( dir^ -- : the selection's cursor steps one byte — dir 1 forward,
+  ff backward — and the sorted span re-derives from the anchor and
+  the cursor. The visual-mode model: the anchor stays, the cursor
+  moves, the render and the capture read the sorted extents )
+@hl-cursor ( dir^ -- )
+	#01 NEQ ?&back
+		;hl-k-adv JSR2
+		JMP2r
+	&back
+		;hl-k-dec JSR2
+	JMP2r
+
+( -- : the cursor steps forward one byte, the span re-derives )
+@hl-k-adv ( -- )
+	;hl/k-lo LDA2 #00 ;hl/k-hi LDA #0001 ;o32-add JSR2
+	;hl/k-hi STA2 ;hl/k-lo STA2
+	;hl-span JSR2
+	JMP2r
+
+( -- : the cursor steps back one byte; at the document head it stays )
+@hl-k-dec ( -- )
+	;hl/k-lo LDA2 #0000 EQU2
+	;hl/k-hi LDA #00 EQU AND ?&done
+	;hl/k-lo LDA2 ;hl/k-hi LDA #00 SWP #0001 ;o32-sub JSR2
+	;hl/k-hi STA2 ;hl/k-lo STA2
+	&done
+	;hl-span JSR2
+	JMP2r
+
+( -- : derive the sorted extents from the anchor and the cursor —
+  the render and the capture read these, never m/k directly )
+@hl-span ( -- )
+	;hl/k-lo LDA2 #00 ;hl/k-hi LDA
+	;hl/m-lo LDA2 #00 ;hl/m-hi LDA
+	;o32-lt JSR2
+	#00 EQU ?&fwd
+	( the cursor sits behind the anchor: the span [k, m) )
+	;hl/k-lo LDA2 ;hl/a-lo STA2
+	;hl/k-hi LDA ;hl/a-hi STA
+	;hl/m-lo LDA2 ;hl/b-lo STA2
+	;hl/m-hi LDA ;hl/b-hi STA
+	JMP2r
+	&fwd
+		;hl/m-lo LDA2 ;hl/a-lo STA2
+		;hl/m-hi LDA ;hl/a-hi STA
+		;hl/k-lo LDA2 ;hl/b-lo STA2
+		;hl/k-hi LDA ;hl/b-hi STA
+	JMP2r
+
+( -- b^ : the byte at the selection's end, 0 past the document )
+@hl-end-byte ( -- b^ )
+	;hl/b-lo LDA2 #00 ;hl/b-hi LDA
+	;doc-peek JSR2
+	JMP2r
+
+( -- b^ : the byte just before the selection's start, 0 at the start )
+( -- : the selection end advances one byte — the 32-bit add
+  computes the carry )
+( -- : the selection start advances one byte — the hi byte pushes
+  as the short the 32-bit add pops )
+( -- : the selection start steps back one byte — at 0 it stays )
+( -- b^ : the byte at the selection's start )
+( -- b^ : the byte at the selection's end, 0 past the document —
+  the walk-lookahead used by the forward separator skip )
+( -- : capture the selection into the composer — the anchor
+  normalizes into hl-norm, the prefix normalizes into norm-p, and the
+  deterministic id hashes (11.3): id = h- + fnv1a64(work-uri + 00 +
+  normalize(anchor)). The work URI parks as the literal
+  work:<author-slug>/<title-slug> until the ledger slice reads the
+  provenance Work-URI key. )
+
+( -- : the selection's start retracts through the word it touches —
+  the walk steps back while the previous byte is a letter or a digit )
+( the size-neutral probe pad: the fork's label-recording lag is
+  position-dependent — this holds the rom layout while the model
+  lands. The count absorbs upstream size changes: resolve's
+  waiting-row pop went POP2 to POP (-1), so one byte added here )
+
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00 POP
+	#00
+
+( -- ok^ : 11.8's Plumb verb — the selection's raw text goes to
+  sys/plumb in one write (SPEC.md 2.3): to:<scheme> when the raw
+  span opens with one (1..10 letters then a colon — edit's
+  plumb-scheme rule), to:edit otherwise, then the blank line and the
+  raw selection as the free-form body, clamped to what the 512-byte
+  spool stage still takes (edit's own body clamp). A write failure
+  returns 0 — the caller toasts [ NO PLUMB ] and the ROM continues
+  standalone. An empty selection sends nothing and stays silent.
+  Scratch: tmp/b..d; the plumb-sel parks )
+~src/anncapture-plumb.tal

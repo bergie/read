@@ -1,0 +1,78 @@
+@sk-info "Info 00
+@sk-quit "Quit 00
+@app-name "Read 00
+@empty-msg "Open 20 "a 20 "document 3a 20 "read.rom 20 ";path JSR2 00
+
+( -- : the empty state — no document open yet )
+@paint-empty ( -- )
+	;paint-header JSR2
+	( the hint, a few rows in )
+	#0003
+	;view/rows LDA #00 SWP #0002 DIV2 INC2
+	#00
+	;empty-msg
+	;paint-str JSR2
+	JMP2r
+
+( str* len^ -- : stage a toast and mark the view dirty )
+@toast-show ( str* len^ -- )
+	( park the length )
+	;pc/i STA
+	( the copy: src, dst, len )
+	;toast-buf
+	#00 ;pc/i LDA
+	;mem-cpy JSR2
+	( NUL terminate, count, mark dirty )
+	;toast-buf #00 ;pc/i LDA ADD2
+	;pc/xx STA2
+	#00 ;pc/xx LDA2 STA
+	;pc/i LDA ;toast/n STA
+	#01 ;page/dirty STA
+	JMP2r
+
+( -- : the master repaint )
+@paint-view ( -- )
+	;doc/open LDA ?&doc
+		;paint-empty JSR2
+		JMP2r
+	&doc
+		( the open drawer rides over the view, reader.md 5.4 )
+		;toc/on LDA ?&toc-paint
+		( the flyleaf replaces the page — 11.8's frontispiece )
+		;margin/mode LDA #02 EQU ?&leaf
+		;paint-page JSR2
+		;paint-header JSR2
+		( the bottom row: the ROM's bar hook owns it when present --
+		  the context's verbs, HIG 7.8; the suites have no bar and
+		  keep the static softkeys )
+		;paint-bar LDA2 ORA ?&bar
+			;paint-bottom JSR2
+			JMP2r
+		&bar
+			;paint-bar LDA2 JSR2
+			JMP2r
+		( the open prompt rides over the bar row )
+		;prompt-paint JSR2
+		JMP2r
+	&toc-paint
+		;toc-paint JSR2
+		( the drawer's context: the bar = the drawer's verbs, HIG 7.8 )
+		;paint-bar LDA2 ORA ?&bar2
+		JMP2r
+		&bar2
+			;paint-bar LDA2 JSR2
+			JMP2r
+	&leaf
+		;paint-leaf JSR2
+		;paint-header JSR2
+		( the leaf's context: the bar = the leaf's verbs, HIG 7.8 )
+		;paint-bar LDA2 ORA ?&bar3
+		JMP2r
+		&bar3
+			;paint-bar LDA2 JSR2
+			JMP2r
+JMP2r
+
+( the external-url toast prefix — the §5.8 url.tsv/fetch machinery
+  lands with its slice )
+@url-prefix "URL 3a 20 00

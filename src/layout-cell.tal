@@ -1,0 +1,188 @@
+@lay-setext-look ( -- lv^ )
+	;lay/plo LDA2 ;lay/l1 STA2
+	;lay/phi LDA2 ;lay/l2 STA2
+	&s-tail
+		#0a ;lay-peek-at JSR2 ?&s-lead
+		#00 ;lay-peek-at JSR2 ?&s-none
+		;lay-tstep JSR2
+		!&s-tail
+	&s-lead
+		( step past the newline and park the line-2 start )
+		;lay-tstep JSR2
+		;lay/l1 LDA2 ;lay/s1 STA2
+		;lay/l2 LDA2 ;lay/s2 STA2
+		#3d ;lay-run JSR2 ?&s-h1
+		( restore the line-2 start for the dash candidate )
+		;lay/s1 LDA2 ;lay/l1 STA2
+		;lay/s2 LDA2 ;lay/l2 STA2
+		#2d ;lay-run JSR2 ?&s-h2
+		!&s-none
+	&s-h1
+		#01
+		JMP2r
+	&s-h2
+		#02
+		JMP2r
+	&s-none
+		#00
+		JMP2r
+
+( b^ st^ -- : emit one cell through the painter and advance the row )
+@lay-cell ( b^ st^ -- )
+	;lay/buf-st STA
+	;lay/buf-b STA
+	( the stop flag drops everything from here on )
+	;lay/stop LDA ?&drop
+	;lay/paint LDA2 #0000 EQU2 ?&count
+	( the annotation spans: a cell inside one paints underlined, and
+	  the span's first line marks the gutter row — 11.5/11.7; the
+	  margin-off mode hides every annotation marker — 11.8 )
+	;margin/mode LDA ?&paint
+	;lay/clo LDA2 ;lay/chi LDA2 ;span-hit JSR2
+	#00 EQU ?&paint
+	( the matched span: the style bit, the author layer, the row mark )
+	;lay/buf-st LDA #20 ORA ;lay/buf-st STA
+	;spans ;span/i LDA #00 SWP #000c MUL2 ADD2
+	;ann/p STA2
+	;ann/p LDA2 #0008 ADD2 LDA
+	#00 SWP #00d0 MUL2 ;annots ADD2
+	#00ce ADD2 LDA
+	;ann/l STA
+	;ann/p LDA2 #0009 ADD2
+	DUP2 LDA #ff EQU ?&row
+	POP2
+	!&paint
+	&row
+		( the leftover address copy drops: the store re-derives —
+		  the value under the address, STA's order )
+		POP2
+		;lay/y LDA
+		;ann/p LDA2 #0009 ADD2
+		STA
+	&paint
+	( the row-start map: the first cell of each visual row parks its
+	  32-bit offset — the cursor mode's entry and the pointer mapping
+	  read it; stride 4, the third byte carries the offset's high half )
+	;lay/x LDA #00 NEQ ?&no-rowmap
+	;lay/y LDA #10 LTH ?&rm-go
+	JMP2r
+	&rm-go
+		;lay/y LDA #00 SWP #0004 MUL2 ;hl/rows ADD2
+		;lay/clo LDA2 SWP2 STA2
+		;lay/y LDA #00 SWP #0004 MUL2 ;hl/rows ADD2 INC2 INC2
+		;lay/chi LDA SWP STA
+	&no-rowmap
+	( the 5.7 highlight capture: a cell inside the live selection
+	  paints inverted — the extents are hl/a..b, the sorted span; the
+	  cursor cell itself inverts too. The cursor mode (state 1) paints
+	  only the cursor; the highlight (state 2) paints the span. Every
+	  path falls through to the cell's paint )
+	;hl/on LDA #00 EQU ?&no-hl
+	;hl/on LDA #01 EQU ?&cur-only
+	;lay/clo LDA2 ;hl/a-lo LDA2 LTH2 ?&no-hl
+	;hl/b-lo LDA2 ;lay/clo LDA2 LTH2 ?&no-hl
+	!&inv
+	&cur-only
+		;lay/clo LDA2 ;hl/k-lo LDA2 EQU2 ?&no-hl
+	&inv
+		;lay/buf-st LDA #80 ORA ;lay/buf-st STA
+	&no-hl
+	( absolute cell coords: the content offset rides in )
+	;view/x0 LDA2 ;lay/x LDA #00 SWP ADD2
+	;view/y0 LDA2 ;lay/y LDA #00 SWP ADD2
+	;lay/buf-b LDA
+	;lay/buf-st LDA
+	;lay/paint LDA2
+	JSR2
+	!&adv
+	&count
+	( the measure pass: the args are parked, nothing to discard )
+	&adv
+		;lay/x LDA INC ;lay/x STA
+		;lay/x LDA #00 SWP ;view/cols LDA2 LTH2 ?&done
+		( a hard wrap inside the word: the row continues at the
+		  current cell position )
+		#00 ;lay/x STA
+		;lay/y LDA INC ;lay/y STA
+		;lay/y LDA ;view/rows LDA LTH ?&done
+		;lay/clo LDA2 ;page/end-lo STA2
+		;lay/chi LDA2 ;page/end-hi STA2
+		#01 ;lay/stop STA
+	&done
+	JMP2r
+	&drop
+		( the args are parked, nothing to discard )
+	JMP2r
+
+( -- : advance one visual row, ending the page when it would not fit )
+@lay-row ( -- )
+	;lay/y LDA INC ;lay/y STA
+	( the row's start parks: the blank and rule rows never see an
+	  x=0 cell, so the row map fills here too )
+	;hl-rowmark JSR2
+	;lay/y LDA ;view/rows LDA LTH ?&ok
+	( the next page starts at the current offset )
+	;lay/plo LDA2 ;page/end-lo STA2
+	;lay/phi LDA2 ;page/end-hi STA2
+	#01 ;lay/stop STA
+	&ok
+	JMP2r
+
+( slo shi elo ehi -- : mark a span of cells for inversion. Twelve
+  bytes per entry: start lo/hi, end lo/hi, then the annotation spare
+  bytes (+8 the record link, +9 the gutter row) that ;annot-span JSR2 fills
+  and the lay-cell/paint-gutter pass reads )
+@span-add ( slo shi elo ehi -- )
+	;span/e2 STA2
+	;span/e1 STA2
+	;span/q STA2
+	;span/p STA2
+	;spans ;span/n LDA #00 SWP #000c MUL2 ADD2
+	;span/a STA2
+	;span/p LDA2 ;span/a LDA2 STA2
+	;span/q LDA2 ;span/a LDA2 #0002 ADD2 STA2
+	;span/e1 LDA2 ;span/a LDA2 #0004 ADD2 STA2
+	;span/e2 LDA2 ;span/a LDA2 #0006 ADD2 STA2
+	;span/n LDA INC ;span/n STA
+	JMP2r
+
+( -- : clear the spans for a fresh page )
+@span-clear ( -- )
+	#00 ;span/n STA
+	JMP2r
+
+( slo shi -- f^ : does a span cover this offset ? )
+@span-hit ( slo shi -- f^ )
+	SWP2 ;span/p STA2
+	;span/q STA2
+	#00 ;span/i STA
+	&scan
+		;span/i LDA ;span/n LDA LTH ?&test
+		#00
+		JMP2r
+		&test
+			;spans ;span/i LDA #00 SWP #000c MUL2 ADD2
+			;span/a STA2
+			( pos < start ? — the start itself matches, so the first
+			  check is only the below-start reject )
+			;span/p LDA2 ;span/q LDA2
+			;span/a LDA2 LDA2
+			;span/a LDA2 #0002 ADD2 LDA2
+			;o32-lt JSR2 #00 EQU ?&maybe
+			!&next
+			&maybe
+				( pos < end ? )
+				;span/p LDA2 ;span/q LDA2
+				;span/a LDA2 #0004 ADD2 LDA2
+				;span/a LDA2 #0006 ADD2 LDA2
+				;o32-lt JSR2 ?&hit
+				!&next
+			&hit
+				#01
+				JMP2r
+			&next
+				;span/i LDA INC ;span/i STA
+				!&scan
+
+( slo shi -- elo ehi : lay one page from the offset )
+~src/layout-run.tal

@@ -1,0 +1,172 @@
+@layout-run ( slo shi -- elo ehi )
+	;lay/phi STA2
+	;lay/plo STA2
+	#00 ;lay/x STA
+	#00 ;lay/y STA
+	#01 ;lay/bol STA
+	#00 ;lay/lastblank STA
+	#00 ;lay/stop STA
+	#00 ;lay/fence STA
+	#00 ;lay/sx STA
+	#00 ;lay/style STA
+	;inline-reset JSR2
+	&loop
+		;lay/stop LDA #00 EQU ?&go
+		!&end
+		&go
+			;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
+			DUP #00 EQU ?&eof
+			;lay-step JSR2
+			DUP #0a EQU ?&newline
+			DUP #20 EQU ?&space
+			DUP #09 EQU ?&space
+			;lay/bol LDA #00 EQU ?&content
+			( inside a fence only the tick check stays live: the
+			  close-fence line must still be recognized, everything
+			  else in the interior is verbatim )
+			;lay/fence LDA ?&f-line
+			DUP #23 EQU ?&heading
+			DUP #3e EQU ?&quote
+			DUP #60 EQU ?&tick
+			DUP #7c EQU ?&table
+			DUP #2d EQU ?&dash
+			DUP #2a EQU ?&star
+			DUP #2b EQU ?&plus
+			DUP #30 SUB #0a LTH ?&digit
+			!&content
+	&f-line
+		DUP #60 EQU ?&tick
+		!&content
+	&content
+		( the first content byte of a paragraph line looks ahead for
+		  a Setext underline and consumes or restyles accordingly )
+		;lay/bol LDA ?&c-look
+		!&c-run
+		&c-look
+			;lay/fence LDA ?&c-run
+			( a pending underline: consume this line silently, no row )
+			;lay/sx LDA ?&s-eat
+			( otherwise look for the underline that follows this line )
+			;lay-setext-look JSR2 DUP ;lay/sx STA
+			#00 EQU ?&c-run
+			#10 ;lay/style STA
+			!&c-run
+		&c-run
+			;inline-byte JSR2
+			#00 ;lay/bol STA
+			#00 ;lay/lastblank STA
+			!&loop
+		&s-eat
+			( the underline byte is the current dispatch byte; eat the
+			  rest of the line plus its newline, leave no visual row )
+			POP
+			&s-skip
+				;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
+				DUP #00 EQU ?&s-done
+				DUP #0a EQU ?&s-eaten
+				POP
+				;lay-step JSR2
+				!&s-skip
+			&s-eaten
+				POP
+				;lay-step JSR2
+			&s-done
+				#00 ;lay/sx STA
+				#01 ;lay/bol STA
+				!&loop
+	&space
+		( leading spaces at the line start are structural )
+		;lay/bol LDA #00 EQU ?&sep-real
+		POP
+		!&loop
+		&sep-real
+			;inline-sep JSR2
+			( one space cell when the row has room )
+			;lay/x LDA #00 SWP ;view/cols LDA2 LTH2 ?&sp-ok
+			!&loop
+			&sp-ok
+				;lay/x LDA INC ;lay/x STA
+				!&loop
+	&newline
+		POP
+		;inline-newline JSR2
+		#00 ;lay/style STA
+		( a content row or a collapsed blank row ? )
+		;lay/x LDA #00 EQU ?&blankrow
+		#00 ;lay/x STA
+		#01 ;lay/bol STA
+		#00 ;lay/lastblank STA
+		;lay-row JSR2
+		!&loop
+		&blankrow
+			;lay/lastblank LDA ?&skiprow
+			#01 ;lay/lastblank STA
+			;lay-row JSR2
+			!&loop
+			&skiprow
+				!&loop
+	&eof
+		POP
+		;inline-flush JSR2
+		;lay/stop LDA #00 EQU ?&eof-norm
+		!&end
+		&eof-norm
+			;doc/size-lo LDA2
+			;doc/size-hi LDA2
+			JMP2r
+	&end
+		;page/end-lo LDA2
+		;page/end-hi LDA2
+		JMP2r
+
+	&heading
+		POP
+		( the hash run: the cursor sits past the first hash; the scan
+		  peeks the main cursor directly and consumes as it goes )
+		#01 ;lay/dn STA
+		&hs
+			;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
+			DUP #23 EQU ?&hs-more
+			( the run ends: a space makes it a heading )
+			DUP #20 EQU ?&h-yes
+			( no space: the hashes are literal text, the terminator
+			  returns to the main loop unprocessed )
+			POP
+			&lit
+				;lay/dn LDA #00 EQU ?&lit-done
+				#23 ;inline-put JSR2
+				;lay/dn LDA #01 SUB ;lay/dn STA
+				!&lit
+			&lit-done
+				!&loop
+			&hs-more
+				POP
+				;lay-step JSR2
+				;lay/dn LDA INC ;lay/dn STA
+				!&hs
+			&h-yes
+				( every hash is consumed; the space terminator is
+				  still under the cursor )
+				POP
+				;lay-step JSR2
+				#10 ;lay/style STA
+				#00 ;lay/bol STA
+				#00 ;lay/lastblank STA
+				!&loop
+
+	&quote
+		POP
+		( consume one space after the marker when present )
+		;lay/plo LDA2 ;lay/phi LDA2 ;doc-peek JSR2
+		DUP #20 EQU ?&q-sp
+		POP
+		!&q-set
+		&q-sp
+			POP
+			;lay-step JSR2
+		&q-set
+			#40 ;lay/style STA
+			#00 ;lay/bol STA
+			#00 ;lay/lastblank STA
+			!&loop
+~src/layout-run2.tal

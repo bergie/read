@@ -1,0 +1,94 @@
+@hl/on $1 ( selection state: 0 off, 1 cursor mode, 2 highlight )
+@hl/m-lo $2 @hl/m-hi $1 ( the selection's anchor — the end that stays )
+@hl/k-lo $2 @hl/k-hi $1 ( the selection's cursor — the moving end )
+@hl/a-lo $2 @hl/a-hi $1 ( the sorted span's start, derived from m/k )
+@hl/b-lo $2 @hl/b-hi $1 ( the sorted span's end, derived from m/k )
+@hl/word $1 ( the selection is word-aligned )
+@hl/normn $1 ( the captured anchor's normalized length )
+@hl/pv $1 ( the pointer's previous button state, for the drag )
+|a39c @snarf/c $2 ( the snarf stream's window cursor )
+@snarf/first $1 ( the snarf's first slice replaces, the rest append )
+|a39f @plumb-sel/n $2 ( the selection plumb's staged body length )
+@plumb-sel/dl $1 ( the selection plumb's destination length )
+|a3a2 @ann-w/bodyn $1 ( the composer's body length, 0 = pure highlight )
+|a3a3 @margin/mode $1 ( the margin mode cycle, 11.8: 0 on, 1 off,
+  2 flyleaf; off hides every annotation marker )
+|a3a4 @leaf/n $1 ( the flyleaf's section-group count )
+@leaf/cur $2 ( the flyleaf line stage's cursor )
+|a3b0 @hl/rows $40 ( the layout's row starts: 16 rows x 32-bit —
+  the cursor mode's entry and the pointer mapping read them )
+|9c88 @hl-norm $50 ( the captured anchor's normalized form )
+|a370 @ann-w/buf $2 ( the sidecar write pointer into ann-w-stage )
+@ann-w/n $2 ( the composed record's byte count )
+@ann-w/id $8 ( the composing record's fnv id bytes )
+@ann-w/rect $2 ( the record being composed in the table, or 0 )
+@ann-w/slot $1 ( the table slot under composition, ff when appending )
+@ann-w/kind $1 ( the composer's selected kind index )
+@ann-w/kcur $1 ( the kind selector's cursor )
+@ann-w/last $1 ( the last recfile byte written )
+@ann-w/hex $14 ( the 16-hex-digit staging, plus room for the NUL )
+@ann-w/lo $2 @ann-w/hi $2 ( the composer's scratch offsets )
+|9890 @ann-w-stage $3f8 ( the sidecar rewrite staging, 1016 bytes —
+  the room ends where the highlight normalization begins )
+
+( -- the ToC drawer's state, reader.md 5.4 — the pad between the
+  records table and the module scratch. The walk streams the document
+  from byte 0 a frame-slice at a time; every drawer ;page JSR2 re-streams,
+  the full heading list is never buffered )
+|a9c8 @toc &on $1 ( 0 closed, 1 shown, 2 walking )
+&ln $1 ( the line state: 0 plain, 1 hash run, 2 heading text )
+&page $1 ( the drawer's page ordinal ) &n $1 ( the page's entry count ) &sel $1 ( the cursor entry, 0-based )
+&lvl $1 ( the pending heading's level, 0 = not a heading )
+@toc/tx $1 ( the active entry's stored text length )
+@toc/ep $2 ( the active entry's text pointer, 0 = not storing )
+@toc/sc-lo $2 @toc/sc-hi $2 ( the walk's byte cursor )
+@toc/ls-lo $2 @toc/ls-hi $2 ( the current line's start offset )
+@toc/seen $2 ( the headings seen so far, the page's skip base )
+@toc/pct $1 ( the walk's percent, for the progress row )
+@toc/inv $1 ( the entry holding the page's start: ff = none )
+@toc/step-lo $2 @toc/step-hi $2 ( the percent's threshold step: size / 100 )
+@toc/thr-lo $2 @toc/thr-hi $2 ( the percent's next threshold )
+@toc/pi $1 ( the entries loop's index — pc/i is the paint
+  module's scratch and the ;paint-str JSR2's x store clobbers it )
+@toc/rm $1 ( the divide's remainder short )
+@toc/it $1 ( the divide's iteration counter )
+@toc/ql $2 @toc/qh $2 ( the divide's quotient pair )
+( the percent math's 64-bit blocks — the walk's own helpers, the
+  words little-to-most: the +0 short is the low word )
+@toc/blk-n $8 ( the numerator: sc * 100 )
+@toc/blk-a $8 ( the addend: the scan cursor staged )
+@toc/blk-d $8 ( the divisor: the size staged )
+@toc/blk-r $8 ( the division's remainder )
+@toc/ps $1 @toc/xs $2 @toc/ys $2
+
+( -- static regions -- )
+@theme/polar $1 @theme/user-pol $1 @theme/user $6
+( the statics sit between the code's end and the font atlas: the
+  code stops near 0x6a00, the atlas starts at 0xaf00 — the layout
+  leaves slack at both ends so code growth cannot clobber data )
+|6a90 @ring $200 ( 128 four-byte page-return entries, pages.tal's cap )
+|6c90 @docstack $400
+|7090 @hitbox $300
+|7390 @toc/ent $200 ( the current page's 9 entries in a 36-byte stride: off-hi, off-lo, level, then the NUL-terminated text (32 chars) — the drawer re-streams per page, reader.md 5.4 )
+|7590 @link-arena $900
+( the flyleaf borrows the arena's head while it paints — no hitboxes
+  build during a flyleaf paint: the line stage, then the group
+  table's eight slots of [name $18, count $1, pad] )
+|7590 @leaf-line
+|75b8 @leaf-tab
+|7e90 @spans $300
+|8190 @ledger $500
+|8690 @io-stage $200
+|8890 @path-buf $100
+|8990 @pat-buf $40
+|89d0 @prompt-buf $40
+|8a10 @fmt-a $18
+|8a28 @fmt-b $18
+|8a40 @toast-buf $50
+|8a90 @spool-buf $200
+|8c90 @work/uri $60 ( the open document's resolved work URI, 11.2 )
+@work/un $1 ( its length )
+@work/author $20 ( the binding row's author, 0-length = unknown )
+@work/an $1
+|8d20 @stat-buf $4 ( the file stat's landing: 5.2's type byte rides first )
+|c000 @docwin $4000
