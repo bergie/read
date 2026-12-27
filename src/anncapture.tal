@@ -17,9 +17,9 @@
 @m-plumbed "Plumbed 00
 @s-snarf ".snarf 00
 
-@s-work-uri "work:bergie/test-docs 00 ( 19 bytes: the v1 literal )
 @s-f-id "id: 20 "h- 00
 @s-f-created "created: 20 00
+@s-f-author "author: 20 00
 @s-f-offset "offset: 20 00
 @s-comma ", 00
 @s-dash "- 00
@@ -32,7 +32,7 @@
 @s-f-kind "kind: 20 00
 @s-f-hash "doc_hash: 20 00
 @s-f-body "body: 20 00
-@s-header "%rec: 20 "Annotation 0a 0a "work: 20 "work:bergie/ 0a 0a 00 ( 38 bytes )
+@s-header "%rec: 20 "Annotation 0a 0a "work: 20 00 ( 25 bytes: the work value appends live from the 11.2 resolution )
 @s-h "h- 00
 
 ( -- : enter highlight mode — the selection collapses to the first

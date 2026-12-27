@@ -232,4 +232,9 @@
 |8a28 @fmt-b $18
 |8a40 @toast-buf $50
 |8a90 @spool-buf $200
+|8c90 @work/uri $60 ( the open document's resolved work URI, 11.2 )
+@work/un $1 ( its length )
+@work/author $20 ( the binding row's author, 0-length = unknown )
+@work/an $1
+|8d20 @stat-buf $4 ( the file stat's landing: 5.2's type byte rides first )
 |c000 @docwin $4000

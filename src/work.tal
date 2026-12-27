@@ -1,0 +1,198 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( work.tal — the open document's work identity (reader.md 11.2):
+  the work URI resolves through the host's binding table
+  var/cache/works.tsv — one row per document, work_uri, tab,
+  vfs_path, tab, title, tab, author, newline, sorted by work_uri —
+  and falls back to the unpublished convention work:local/ plus the
+  title slug (the host's own unknown-author shape) when no row
+  binds the open path. The composer hashes the record id over the
+  resolved URI (11.3) and the sidecar header carries it (11.4).
+  Scratch: tmp/i, j, k, l, m, n, o — none held across calls. )
+
+@s-works-path "var/cache/works.tsv 00
+@s-work-local "work:local/ 00
+
+( -- : resolve for the open document — the binding row when the
+  table has one, else the derived fallback. work/uri and work/author
+  stage whole; work/un is never zero afterwards )
+@work-resolve ( -- )
+	#00 ;work/un STA
+	#00 ;work/an STA
+	( the table reads whole into the spool; it is scratch here —
+	  the annotation staging owns it only later, at compose time )
+	;s-works-path .File1/name DEO2
+	#0200 .File1/length DEO2
+	;spool-buf .File1/read DEO2
+	.File1/success DEI2 DUP2
+	( zero bytes: the table's absent — derive )
+	#0000 EQU2 ?&fallback
+	( the table's extent, then the row walk )
+	;tmp/n STA2
+	;spool-buf ;tmp/n LDA2 ADD2 ;tmp/o STA2
+	;spool-buf ;tmp/m STA2
+	&row
+		;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&fallback
+		( the uri field runs to the tab; its end parks in tmp/j )
+		&f1
+			;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&fallback
+			;tmp/m LDA2 LDA
+			DUP #09 EQU ?&f1-tab
+			DUP #0a EQU ?&fallback
+			DUP #00 EQU ?&fallback
+			POP
+			;tmp/m LDA2 INC2 ;tmp/m STA2
+			!&f1
+		&f1-tab
+			POP
+			;tmp/m LDA2 ;tmp/j STA2
+			;tmp/m LDA2 INC2 ;tmp/m STA2
+		( the path field compares against the open path )
+		#00 ;tmp/i STA
+		&f2
+			;tmp/i LDA #00 SWP ;path/len LDA2 LTH2 #00 EQU ?&f2-end
+			;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&fallback
+			;tmp/m LDA2 LDA
+			;path-buf ;tmp/i LDA #00 SWP ADD2 LDA
+			NEQ ?&skip
+			;tmp/m LDA2 INC2 ;tmp/m STA2
+			;tmp/i LDA INC ;tmp/i STA
+			!&f2
+		&f2-end
+			( the paths matched whole: the tab closes the field )
+			;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&fallback
+			;tmp/m LDA2 LDA #09 NEQ ?&skip
+			( bound: the uri copies from the row's head )
+			;spool-buf ;work/uri ;tmp/j LDA2 ;spool-buf SUB2 ;mem-cpy JSR2
+			;tmp/j LDA2 ;spool-buf SUB2 ;work/un STA
+			( the title field skips; the author's start parks after its
+			  tab — the walk consumes the title first )
+			;tmp/m LDA2 INC2 ;tmp/m STA2
+			&f3
+				;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&f4
+				;tmp/m LDA2 LDA
+				DUP #09 EQU ?&f3-tab
+				DUP #0a EQU ?&f4
+				DUP #00 EQU ?&f4
+				POP
+				;tmp/m LDA2 INC2 ;tmp/m STA2
+				!&f3
+			&f3-tab
+				POP
+				;tmp/m LDA2 INC2 DUP2 ;tmp/m STA2 ;tmp/l STA2
+			&f4
+				( the author runs to the row's end: newline, carriage
+				  return, or the buffer's edge )
+				;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&f4-done
+				;tmp/m LDA2 LDA
+				DUP #0a EQU ?&f4-done
+				DUP #0d EQU ?&f4-done
+				DUP #00 EQU ?&f4-done
+				POP
+				;tmp/m LDA2 INC2 ;tmp/m STA2
+				!&f4
+			&f4-done
+				( the author copies from its parked start )
+				;tmp/m LDA2 ;tmp/k STA2
+				;tmp/l LDA2 ;work/author ;tmp/k LDA2 ;tmp/l LDA2 SUB2 ;mem-cpy JSR2
+				;tmp/k LDA2 ;tmp/l LDA2 SUB2 ;work/an STA
+				( the strings NUL-terminate: the stagers read to the NUL )
+				#00 ;work/uri ;work/un LDA #00 SWP ADD2 STA
+				#00 ;work/author ;work/an LDA #00 SWP ADD2 STA
+			JMP2r
+		&skip
+			( the row misses: advance past its newline )
+			&adv
+				;tmp/m LDA2 ;tmp/o LDA2 EQU2 ?&fallback
+				;tmp/m LDA2 LDA
+				DUP #0a EQU ?&adv-done
+				DUP #00 EQU ?&fallback
+				POP
+				;tmp/m LDA2 INC2 ;tmp/m STA2
+				!&adv
+			&adv-done
+				POP
+				;tmp/m LDA2 INC2 ;tmp/m STA2
+				!&row
+	&fallback
+		;work-fallback JSR2
+	JMP2r
+
+( -- : the unpublished shape the host itself derives for an unknown
+  author — work:local/ plus the title slug — deterministic, so two
+  ROMs agree )
+@work-fallback ( -- )
+	;s-work-local ;work/uri #000b ;mem-cpy JSR2
+	( the length cell is one byte: a short store here writes its
+	  high byte into the author buffer's head )
+	#0b ;work/un STA
+	;work-slug JSR2
+	JMP2r
+
+( -- : the open path's stem slugs onto the work uri's tail:
+  lowercased, every non-alphanumeric run folded to one hyphen, the
+  ends trimmed — the host's slug rule from 11.2 )
+@work-slug ( -- )
+	( the stem's start: the byte after the last slash )
+	#0000 ;tmp/k STA2
+	#00 ;tmp/i STA
+	&ss
+		;tmp/i LDA #00 SWP ;path/len LDA2 LTH2 #00 EQU ?&ss-done
+		;path-buf ;tmp/i LDA #00 SWP ADD2 LDA #2f EQU ?&ss-slash
+		;tmp/i LDA INC ;tmp/i STA
+		!&ss
+		&ss-slash
+			POP
+			;tmp/i LDA INC #00 SWP ;tmp/k STA2
+			;tmp/i LDA INC ;tmp/i STA
+			!&ss
+	&ss-done
+	( the write cursor rides the uri's length; the run and emitted
+	  flags drive the fold — the index resets: the stem walk just
+	  exhausted it )
+	;work/uri ;work/un LDA #00 SWP ADD2 ;tmp/m STA2
+	#00 ;tmp/i STA
+	#00 ;tmp/j STA
+	#00 ;tmp/l STA
+	&slug
+		( the stem's end? )
+		;tmp/i LDA #00 SWP ;path/len LDA2 LTH2 #00 EQU ?&slug-done
+		( the byte: the stem's start plus the index )
+		;path-buf ;tmp/k LDA2 ADD2 ;tmp/i LDA #00 SWP ADD2 LDA
+		( lowercase A-Z )
+		DUP #41 LTH ?&case
+		DUP #5b GTH ?&case
+			#20 ADD
+		&case
+		( the alnum test: a digit or a lower-case letter keeps )
+		DUP #2f GTH ?&maybe-digit
+			!&sep
+		&maybe-digit
+		DUP #3a LTH ?&keep
+		DUP #60 GTH ?&maybe-alpha
+			!&sep
+		&maybe-alpha
+		DUP #7b LTH ?&keep
+			!&sep
+		&keep
+			( a run's first character emits the fold's one hyphen )
+			;tmp/j LDA #00 EQU ?&keep-put
+			;tmp/l LDA #00 EQU ?&keep-put
+			#2d ;tmp/m LDA2 STA
+			;tmp/m LDA2 INC2 ;tmp/m STA2
+			&keep-put
+			#00 ;tmp/j STA
+			;tmp/m LDA2 STA
+			;tmp/m LDA2 INC2 ;tmp/m STA2
+			#01 ;tmp/l STA
+			!&slug-adv
+		&sep
+			POP
+			#01 ;tmp/j STA
+		&slug-adv
+			;tmp/i LDA INC ;tmp/i STA
+			!&slug
+	&slug-done
+	( the length: the cursor minus the buffer's head, then the NUL )
+	;tmp/m LDA2 ;work/uri SUB2 ;work/un STA
+	#00 ;tmp/m LDA2 STA
+	JMP2r

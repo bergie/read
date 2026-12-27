@@ -61,6 +61,25 @@
 		;tmp/h LDA2 ;ann-w/buf STA2
 	JMP2r
 
+( -- : stage the fresh sidecar header straight into ann-stage —
+  the rewrite base — so the record's own staging in ann-w-stage
+  stays intact: the descriptor, the work line from the 11.2
+  resolution, the author when known, then the blank line )
+@ann-w-header ( -- n* )
+	;ann-stage ;ann-w/buf STA2
+	;s-header ;ann-w-puts JSR2
+	;work/uri ;ann-w-puts JSR2
+	;ann-w-nl JSR2
+	;work/an LDA #00 EQU ?&h-done
+		;s-f-author ;ann-w-puts JSR2
+		;work/author ;ann-w-puts JSR2
+		;ann-w-nl JSR2
+	&h-done
+	;ann-w-nl JSR2
+	( the staged length: the cursor minus the stage's head )
+	;ann-w/buf LDA2 ;ann-stage SUB2
+	JMP2r
+
 ( -- : append the staged record to the sidecar and reload — the
   rewrite reads the existing sidecar into the staging block (or starts
   a fresh one with the header), appends the composed record, writes
@@ -86,13 +105,10 @@
 	!&append
 	&fresh
 		POP2
-		( the fresh header: the descriptor, work, blank line — the
-		  38-byte copy length is an inline literal; a data cell would
-		  assemble its bytes as LIT instructions, not raw data )
-		;s-header ;ann-stage #0026 ;mem-cpy JSR2
-		#0026
-		;ann-stage ADD2
-		;ann-w/lo STA2
+		( the header stages straight into the rewrite base and the
+		  cursor rides past it — a number here would send the record's
+		  copy into the zero page )
+		;ann-stage ;ann-w-header JSR2 ADD2 ;ann-w/lo STA2
 	&append
 	( the composed record appends at the cursor )
 	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA2 ;mem-cpy JSR2

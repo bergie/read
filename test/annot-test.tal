@@ -161,6 +161,7 @@ BRK
   harness, then the register file and statics )
 ~src/inline.tal
 ~src/markdown.tal
+~src/work.tal
 ~src/doc.tal
 ~src/layout.tal
 ~src/util.tal

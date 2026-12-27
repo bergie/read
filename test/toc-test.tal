@@ -167,6 +167,7 @@ BRK
 ~src/markdown.tal
 ~src/normal.tal
 ~src/recfile.tal
+~src/work.tal
 ~src/doc.tal
 ~src/layout.tal
 ~src/inline.tal

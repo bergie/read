@@ -61,9 +61,11 @@
   followed by the blank line. The sidecar rewrite appends the record
   to the existing sidecar text (or starts one). )
 @ann-w-compose ( -- ok^ )
-	( the id: fnv1a64 over the work URI + NUL + the normalized anchor )
+	( the id: fnv1a64 over the resolved work URI + NUL + the
+	  normalized anchor — the URI rides the 11.2 resolution, so the
+	  same passage anchors to the same id in every writer )
 	;fnv-reset JSR2
-	;s-work-uri #0013 ;fnv-buf JSR2
+	;work/uri ;work/un LDA #00 SWP ;fnv-buf JSR2
 	#00 ;fnv-byte JSR2
 	;hl-norm ;hl/normn LDA #00 SWP ;fnv-buf JSR2
 	( the id bytes copy into the id cell: the shorts push
@@ -124,6 +126,13 @@
 	#00 ;fmt-a #0014 ADD2 STA
 	;fmt-a ;ann-w-puts JSR2
 	;ann-w-nl JSR2
+	( author: the binding row's author, 11.4's per-record field —
+	  skipped whole when the resolution found none )
+	;work/an LDA #00 EQU ?&author-done
+		;s-f-author ;ann-w-puts JSR2
+		;work/author ;ann-w-puts JSR2
+		;ann-w-nl JSR2
+	&author-done
 	( offset: start,length — the selection's off32 pair as decimal )
 	;s-f-offset ;ann-w-puts JSR2
 	( the start: dec-store into the fmt scratch, then copy )

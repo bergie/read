@@ -1,0 +1,52 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( work-test.tal — the 11.2 work identity: the title slug's fold and
+  trim rules, and the unpublished fallback's exact shape. The binding
+  table's row walk reads through the File device relative to the
+  caller's working directory, so its live coverage rides the vault
+  integration run, not this suite. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|10 @Console &vector $2 &read $1 &pad $4 &type $1 &write $1 &error $1
+
+|0100
+	tap-init
+	( the fallback: a slug-safe date stem passes through untouched )
+	;s-t1 ;path-buf #000a ;mem-cpy JSR2
+	#000a ;path/len STA2
+	;work-fallback JSR2
+	;work/un LDA #15 EQU
+	;work/uri ;e-t1 #0015 mem-eq
+	AND ;m-t1 tap-ok
+	( the slug folds: spaces and punctuation collapse to one hyphen )
+	;s-t2 ;path-buf #000c ;mem-cpy JSR2
+	#000c ;path/len STA2
+	;work-fallback JSR2
+	;work/un LDA #12 EQU
+	;work/uri ;e-t2 #0012 mem-eq
+	AND ;m-t2 tap-ok
+	( the slug trims: leading and trailing runs vanish )
+	;s-t3 ;path-buf #0009 ;mem-cpy JSR2
+	#0009 ;path/len STA2
+	;work-fallback JSR2
+	;work/un LDA #0f EQU
+	;work/uri ;e-t3 #000f mem-eq
+	AND ;m-t3 tap-ok
+	tap-done
+BRK
+
+@s-t1 "2026-12-01 00
+@s-t2 "src/My, 20 "Note 00
+@s-t3 20 20 "Head 20 20 00
+@e-t1 "work:local/2026-12-01 00
+@e-t2 "work:local/my-note 00
+@e-t3 "work:local/head 00
+@m-t1 "slug-date 00
+@m-t2 "slug-fold 00
+@m-t3 "slug-trim 00
+
+~src/util.tal
+~src/work.tal
+~src/lib/font.tal
+~vendor/tap/tap.tal
+~src/vars.tal
