@@ -88,7 +88,7 @@
 @ann-w-save ( -- ok^ )
 	( the sidecar path stages into spool-buf: the mirrored user path,
 	  the document's stem — the extension never reaches the sidecar )
-	;s-ann-dir #10 ;sidecar-stage JSR2
+	;s-ann-dir #10 ;scs JSR2
 	( the stage: the existing sidecar text, or a fresh header —
 	  the buffer address pushes once, right before the read call )
 	#0600 .File1/length DEO2

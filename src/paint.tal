@@ -15,7 +15,7 @@
 ( title-buf and the pc scratch live in vars.tal's register file )
 
 ( -- : the title from the path's basename into title-buf )
-@paint-title ( -- )
+@pttl ( -- )
 	( the byte after the last path separator )
 	#00 ;pc/i STA
 	#00 ;pc/j STA

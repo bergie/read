@@ -64,7 +64,7 @@
 	( one cell through the painter, measure mode )
 	#0000 ;lay/paint STA2
 	tap-mark
-	#50 #00 lay-cell
+	#50 #00 lc
 	#00 tap-check
 	( a fresh word put )
 	tap-mark
@@ -110,7 +110,7 @@ BRK
 @m-cstep "cstep 00
 @m-step "step 00
 @m-peek "doc-peek 00
-@m-cell "lay-cell 00
+@m-cell "lc 00
 @m-put "inline-put-st 00
 @t-doc "Plain 20 "markdown 20 "test. 00
 

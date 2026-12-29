@@ -19,7 +19,7 @@
   by every slash, so only a dot in the final segment counts. Scratch:
   tmp/h (the dir length), tmp/i (the read cursor), tmp/j (the cut);
   tmp/e..g die inside mem-cpy. )
-@sidecar-stage ( dir* dlen^ -- )
+@scs ( dir* dlen^ -- )
 	;tmp/h STA
 	;tmp/g STA2
 	( the directory, then the document's full path after it )
@@ -95,7 +95,7 @@
 	( the directory part, the document's stem, the .rec tail: all
 	  in one stage — the sidecar name drops the extension; the dir
 	  rides the caller's argument so the margin layer mirrors it )
-	;ann/g LDA2 ;ann/h LDA ;sidecar-stage JSR2
+	;ann/g LDA2 ;ann/h LDA ;scs JSR2
 	( the read: the staging block caps at its $600 )
 	;spool-buf .File1/name DEO2
 	#0600 .File1/length DEO2

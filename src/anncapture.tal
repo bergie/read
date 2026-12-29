@@ -7,7 +7,7 @@
   live selection by word, the capture normalizes the selection's bytes
   and the surrounding prefix, and the composer stages the 11.4 record
   — the deterministic id (11.3), the kind selector and the sidecar
-  rewrite. The selection rides the hl/* cell extents that ;lay-cell JSR2
+  rewrite. The selection rides the hl/* cell extents that ;lc JSR2
   parks. Scratch: hl/* and ann-w/*; the norm buffers serve. )
 
 @m-hl-on "Highlight 20 "mode 00

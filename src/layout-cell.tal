@@ -28,7 +28,7 @@
 		JMP2r
 
 ( b^ st^ -- : emit one cell through the painter and advance the row )
-@lay-cell ( b^ st^ -- )
+@lc ( b^ st^ -- )
 	;lay/buf-st STA
 	;lay/buf-b STA
 	( the stop flag drops everything from here on )
@@ -131,7 +131,7 @@
 ( slo shi elo ehi -- : mark a span of cells for inversion. Twelve
   bytes per entry: start lo/hi, end lo/hi, then the annotation spare
   bytes (+8 the record link, +9 the gutter row) that ;annot-span JSR2 fills
-  and the lay-cell/paint-gutter pass reads )
+  and the lc/paint-gutter pass reads )
 @span-add ( slo shi elo ehi -- )
 	;span/e2 STA2
 	;span/e1 STA2

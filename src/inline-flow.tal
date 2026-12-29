@@ -102,7 +102,7 @@
 				;lay-word ;inl/i LDA #00 SWP ADD2 LDA
 				;lay-wstyle ;inl/i LDA #00 SWP ADD2 LDA
 				( spans land in the search slice; plain cells paint direct )
-				;lay-cell JSR2
+				;lc JSR2
 				&adv
 				;lay-cstep JSR2
 				;inl/i LDA INC ;inl/i STA

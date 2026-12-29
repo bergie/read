@@ -123,7 +123,7 @@
 
 ( b^ -- : controller buttons — the arrows move the selection's
   cursor when a selection mode is on; the rest page )
-@acts-button ( b^ -- )
+@abtn ( b^ -- )
 	;hl/on LDA #00 EQU ?&page
 	DUP #10 AND ?&hl-up
 	DUP #20 AND ?&hl-down
