@@ -41,7 +41,7 @@
 	#0000 ;lay/paint STA2
 	#0000 ;lay/n STA2
 	tap-mark
-	#0000 #0000 layout-run
+	#0000 #0000 lr
 	#04 tap-check
 	( the return: elo under ehi — park into tmp, lo first )
 	;tmp/b STA2
@@ -62,13 +62,13 @@
 	#0000 #0000 #0004 #0000 ;span-add JSR2
 	;paint-probe ;lay/paint STA2
 	#00 ;probe-hit STA
-	#0000 #0000 ;layout-run JSR2
+	#0000 #0000 ;lr JSR2
 	;tmp/b STA2
 	;tmp/a STA2
 	;probe-hit LDA #01 EQU ;t-span-on tap-ok
 	#01 ;margin/mode STA
 	#00 ;probe-hit STA
-	#0000 #0000 ;layout-run JSR2
+	#0000 #0000 ;lr JSR2
 	;tmp/b STA2
 	;tmp/a STA2
 	;probe-hit LDA #00 EQU ;t-span-off tap-ok

@@ -14,7 +14,7 @@
   integer estimate instead. )
 @page-count ( -- n* )
 	#0000 ;lay/paint STA2
-	#0000 #0000 ;layout-run JSR2
+	#0000 #0000 ;lr JSR2
 	( span1 = the walk's end, low half only — the first page never
 	  crosses the 64 KB boundary; the hi half is dropped. tmp/n stays
 	  clear of o32-*, add-64, shl-64, mem-cpy and ;fnv-buf JSR2, which the
@@ -23,7 +23,7 @@
 	;tmp/n STA2
 	( the second page's span is the better divisor: the first page
 	  carries the title and the ToC and runs long )
-	;tmp/n LDA2 #0000 ;layout-run JSR2
+	;tmp/n LDA2 #0000 ;lr JSR2
 	POP2
 	( span2 = end2 - end1, low halves; a second walk that added
 	  nothing (a one-page ;doc JSR2) leaves span2 at zero — fall back to span1 )

@@ -64,7 +64,7 @@
 			STA
 		!&next
 	&fallback
-		;annot-search JSR2
+		;as JSR2
 	&next
 		;ann/ri LDA INC ;ann/ri STA
 		!&loop

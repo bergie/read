@@ -185,4 +185,4 @@
 				!&scan
 
 ( slo shi -- elo ehi : lay one page from the offset )
-~src/layout-run.tal
+~src/lr.tal

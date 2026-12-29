@@ -1,6 +1,6 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( layout.tal — the block scanner: Markdown-aware pagination over the
-  document window. layout-run lays one ;page JSR2 from a byte offset and
+  document window. lr lays one ;page JSR2 from a byte offset and
   returns the offset where the next ;page JSR2 begins — the viewport-fill
   check happens at every visual row and every word-wrap, so a ;page JSR2
   never splits a line or a word. Block contexts are headings, quotes,

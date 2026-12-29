@@ -17,7 +17,7 @@
 		JMP2r
 	&content
 		POP
-		;inline-byte JSR2
+		;ib JSR2
 		JMP2r
 	&drop
 		POP POP

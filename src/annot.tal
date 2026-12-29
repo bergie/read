@@ -121,7 +121,7 @@
 		DUP #23 EQU ?&skip
 		DUP #25 EQU ?&skip
 		POP
-		;annot-field JSR2
+		;fld JSR2
 		!&walk
 	&eof-b
 		( the NUL byte rides the jump â drop it )

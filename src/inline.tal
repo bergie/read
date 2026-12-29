@@ -2,7 +2,7 @@
 ( inline.tal — the word buffer and the inline Markdown state machine
   that feeds it: emphasis toggles, code spans, [label](target) links,
   ![alt](target) image placeholders and bare https:// autolinks. The
-  block scanner in layout.tal drives ;inline-byte JSR2 for content bytes and
+  block scanner in layout.tal drives ;ib JSR2 for content bytes and
   ;inline-sep JSR2 at word boundaries; inline-flush emits the buffered word
   through the layout cell painter. Word bytes carry a per-byte style;
   a link word registers its hitbox when the flush sees the pending
@@ -24,7 +24,7 @@
 
 ( b^ -- : one content byte. Runs the inline machine and buffers the
   visible bytes with their styles. Delimiters render nothing. )
-@inline-byte ( b^ -- )
+@ib ( b^ -- )
 	( fence lines take every byte verbatim in the code style )
 	;lay/fence LDA ?&fence
 	( the state machine )

@@ -245,7 +245,7 @@ BRK
 	DUP2 #0000 EQU2 ?&done
 	( the stage is NUL-terminated for the parser )
 	#00 ;io-stage ADD2 STA
-	;open-parse JSR2
+	;op JSR2
 	( consumed: the file goes away )
 	.File1/delete DEO
 	&done
@@ -261,7 +261,7 @@ BRK
   no-space form tolerated with space. path feeds path-buf (argv still
   wins later), cursor/page feed the flags, return feeds the exit
   plumb; anchor and mode land with their slices. )
-@open-parse ( -- )
+@op ( -- )
 	;io-stage ;tmp/e STA2
 	&line
 		;tmp/e LDA2 LDA #00 EQU ?&done
@@ -387,7 +387,7 @@ BRK
 		( the open drawer owns the keyboard: the drawer's keys run and
 		  nothing else sees the key, reader.md 5.4 )
 		;toc/on LDA ?&toc-key
-			;acts-key JSR2
+			;ak JSR2
 			!&paint
 		&toc-key
 			;toc-key JSR2
@@ -421,7 +421,7 @@ BRK
 		.Mouse/y DEI2
 		;link-hit-find JSR2
 		DUP #ff EQU ?&sel
-		;link-activate JSR2
+		;la JSR2
 		!&pv
 		&sel
 			POP

@@ -15,7 +15,7 @@
 ( -- : resolve for the open document — the binding row when the
   table has one, else the derived fallback. work/uri and work/author
   stage whole; work/un is never zero afterwards )
-@work-resolve ( -- )
+@wr ( -- )
 	#00 ;work/un STA
 	#00 ;work/an STA
 	( the table reads whole into the spool; it is scratch here —
@@ -125,13 +125,13 @@
 	( the length cell is one byte: a short store here writes its
 	  high byte into the author buffer's head )
 	#0b ;work/un STA
-	;work-slug JSR2
+	;ws JSR2
 	JMP2r
 
 ( -- : the open path's stem slugs onto the work uri's tail:
   lowercased, every non-alphanumeric run folded to one hyphen, the
   ends trimmed — the host's slug rule from 11.2 )
-@work-slug ( -- )
+@ws ( -- )
 	( the stem's start: the byte after the last slash )
 	#0000 ;tmp/k STA2
 	#00 ;tmp/i STA

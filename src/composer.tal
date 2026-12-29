@@ -20,7 +20,7 @@
 	;hl-capture JSR2
 	#00 ;ann-w/kind STA
 	( the prefix: the kind token + ": " — pr/base and prompt/n park )
-	;prompt-kind-prefix JSR2
+	;pkp JSR2
 	JMP2r
 
 ( -- : stage the selected kind's prefix — the composer's own table
@@ -30,7 +30,7 @@
   head so no stale buffer bytes ever show )
 @t-kind-pfx "highlight: 20 00 "comment: 20 00 "gloss: 20 00 "claim: 20 00 "contra: 20 00 "question: 20 00 "link: 20 00 "reply: 20 00 00
 
-@prompt-kind-prefix ( -- )
+@pkp ( -- )
 	;t-kind-pfx ;tmp/b STA2
 	;ann-w/kind LDA ;tmp/c STA
 	&skip
@@ -74,7 +74,7 @@
 	;prompt-buf ;pr/base LDA #00 SWP ADD2
 	;spool-buf ;tmp/d LDA #00 SWP ;mem-cpy JSR2
 	;ann-w/kind STA
-	;prompt-kind-prefix JSR2
+	;pkp JSR2
 	( the body back after the new prefix )
 	;spool-buf
 	;prompt-buf ;pr/base LDA #00 SWP ADD2

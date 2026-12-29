@@ -32,7 +32,7 @@
 
 	( one plain byte )
 	tap-mark
-	#50 inline-byte
+	#50 ib
 	#00 tap-check
 	tap-mark
 	#00 tap-check
@@ -100,7 +100,7 @@
 	#0000 ;lay/paint STA2
 	#0000 ;lay/n STA2
 	tap-mark
-	#0000 #0000 layout-run
+	#0000 #0000 lr
 	#04 tap-check
 	;tmp/b STA2
 	;tmp/a STA2

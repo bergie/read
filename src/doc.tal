@@ -102,7 +102,7 @@
 	&ready
 	( the work identity resolves before anything binds to it —
 	  11.2's ladder: the binding table, then the derived fallback )
-	;work-resolve JSR2
+	;wr JSR2
 	( the annotation sidecars load and resolve against the fresh
 	  hash and window — 11.2's mirrored fast ;path JSR2 )
 	;annot-load JSR2

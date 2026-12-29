@@ -1,4 +1,4 @@
-@sel-plumb ( -- ok^ )
+@sp ( -- ok^ )
 	( the message head: the to: key )
 	;plumb-to ;spool-buf #0003 ;mem-cpy JSR2
 	( the scheme probe: the raw span's head — 1..10 letters then a

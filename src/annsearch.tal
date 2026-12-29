@@ -5,7 +5,7 @@
   for a scored one. Runs over the open window. Scratch: ;ann/p JSR2..r,
   tmp/e, tmp/h and the norm buffers. )
 
-@annot-search ( -- )
+@as ( -- )
 	( the prefix normalizes once: the scored candidate's test )
 	;norm-p #20 ;norm-dst JSR2
 	;ann/c LDA2 #0050 ADD2 #0010 ;norm-from JSR2

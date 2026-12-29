@@ -96,7 +96,7 @@
 	JMP2r
 
 ( id^ -- : activate the link )
-@link-activate ( id^ -- )
+@la ( id^ -- )
 	( the id parks in link/h: the entry address derives from it and
 	  the focus re-reads it after the field walks — an OVR here would
 	  only reach the hitbox literal's bytes, not the id )

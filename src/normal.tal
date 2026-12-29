@@ -24,7 +24,7 @@
 
 ( b^ -- : feed one raw byte; the normalized stream lands under the
   parked destination and its cap )
-@norm-byte ( b^ -- )
+@nb ( b^ -- )
 	DUP #e2 EQU ?&u8-lead
 	;norm/u8 LDA #00 NEQ ?&cont
 	;norm/lbl LDA DUP #00 EQU ?&plain
@@ -160,7 +160,7 @@
 		DUP2 #0000 EQU2 ?&done
 		#0001 SUB2
 		OVR2 LDA
-		;norm-byte JSR2
+		;nb JSR2
 		SWP2 INC2 SWP2
 		!&loop
 	&done

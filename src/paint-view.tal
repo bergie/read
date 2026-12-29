@@ -37,7 +37,7 @@
 	  and the target arena belong to this ;page JSR2's pass alone )
 	;link-reset JSR2
 	;paint-cell ;lay/paint STA2
-	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;layout-run JSR2
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;lr JSR2
 	( the run's end is the next page's start )
 	SWP2 ;page/next-lo STA2
 	;page/next-hi STA2

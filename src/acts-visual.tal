@@ -48,7 +48,7 @@
 			;link/focus LDA #ff NEQ ?&ent-act2
 			JMP2r
 		&ent-act2
-			;link/focus LDA ;link-activate JSR2
+			;link/focus LDA ;la JSR2
 			JMP2r
 	&search
 		POP

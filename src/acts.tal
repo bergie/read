@@ -19,7 +19,7 @@
 @m-ds-empty "Document 20 "stack 20 "empty 00
 @m-cannot "Cannot 20 "open 20 "the 20 "document 00
 
-@acts-key ( k^ -- )
+@ak ( k^ -- )
 	( the selection's cursor and highlight own hjkl: h left, j down,
 	  k up, l right — the reading keys route around them )
 	;hl/on LDA #00 EQU ?&plain
@@ -32,7 +32,7 @@
 		  s snarfs the normalized selection to .snarf )
 		;hl/on LDA #02 NEQ ?&plain
 		DUP #73 EQU ?&sel-snarf
-		DUP #70 EQU ?&sel-plumb
+		DUP #70 EQU ?&sp
 		DUP #65 EQU ?&sel-annotate
 		( no selection verb matched: the reading dispatch owns the
 		  key — it arrives with the key still on the stack, so no pop
@@ -50,13 +50,13 @@
 			JMP2r
 			( landing pad: the same fork lag, one conditional later )
 			#00 POP
-		&sel-plumb
+		&sp
 			POP
 			( an empty selection has nothing to plumb )
 			;hl/b-lo LDA2 ;hl/a-lo LDA2 EQU2
 			;hl/b-hi LDA ;hl/a-hi LDA EQU
 			AND ?&plumb-empty
-			;sel-plumb JSR2 ?&plumb-ok
+			;sp JSR2 ?&plumb-ok
 				;m-noplumb ;str-len JSR2 ;toast-show JSR2
 				JMP2r
 			&plumb-empty

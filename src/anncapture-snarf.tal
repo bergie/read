@@ -5,7 +5,7 @@
 	#00 ;snarf/first STA
 	&feed
 		;snarf/c LDA2 ;hl/b-lo LDA2 EQU2 ?&tail
-		;docwin ;snarf/c LDA2 ADD2 LDA ;norm-byte JSR2
+		;docwin ;snarf/c LDA2 ADD2 LDA ;nb JSR2
 		;snarf/c LDA2 INC2 ;snarf/c STA2
 		( full window: flush before the next put would drop )
 		;norm/n LDA #f0 EQU ?&flushed

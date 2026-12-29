@@ -106,7 +106,7 @@
 	#0000 ;pg/hi STA2
 	#0001 ;pg/a STA
 	&walk
-		;pg/lo LDA2 ;pg/hi LDA2 ;layout-run JSR2
+		;pg/lo LDA2 ;pg/hi LDA2 ;lr JSR2
 		SWP2 ;pg/e STA2
 		;pg/f STA2
 		( the target sits before this page's end ? it is on this page )
@@ -145,7 +145,7 @@
 		;pg/a LDA2 #0000 EQU2 ?&at-page
 		( one page counted without painting )
 		#0000 ;lay/paint STA2
-		;pg/lo LDA2 ;pg/hi LDA2 ;layout-run JSR2
+		;pg/lo LDA2 ;pg/hi LDA2 ;lr JSR2
 		SWP2 ;pg/lo STA2
 		;pg/hi STA2
 		;pg/a LDA2 #0001 SUB2 ;pg/a STA2

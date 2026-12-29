@@ -8,7 +8,7 @@
 
 ( -- : one Key: Value line of the current record â the key matches a
   known field and the value lands in its slot; unknown keys pass )
-@annot-field ( -- )
+@fld ( -- )
 	;ann/b LDA2 ;ann/r STA2
 	&k
 		;ann/b LDA2 LDA

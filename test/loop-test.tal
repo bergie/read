@@ -1,5 +1,5 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
-( loop-test.tal — the layout-run's loop balance, iteration by
+( loop-test.tal — the lr's loop balance, iteration by
   iteration: each mark/check pair brackets one loop step. )
 
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
@@ -33,7 +33,7 @@
 	#0000 ;lay/paint STA2
 	#0000 ;lay/n STA2
 	tap-mark
-	#0000 #0000 layout-run
+	#0000 #0000 lr
 	#04 tap-check
 	;tmp/b STA2
 	;tmp/a STA2

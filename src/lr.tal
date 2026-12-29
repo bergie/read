@@ -1,4 +1,4 @@
-@layout-run ( slo shi -- elo ehi )
+@lr ( slo shi -- elo ehi )
 	;lay/phi STA2
 	;lay/plo STA2
 	#00 ;lay/x STA
@@ -52,7 +52,7 @@
 			#10 ;lay/style STA
 			!&c-run
 		&c-run
-			;inline-byte JSR2
+			;ib JSR2
 			#00 ;lay/bol STA
 			#00 ;lay/lastblank STA
 			!&loop
@@ -169,4 +169,4 @@
 			#00 ;lay/bol STA
 			#00 ;lay/lastblank STA
 			!&loop
-~src/layout-run2.tal
+~src/lr2.tal
