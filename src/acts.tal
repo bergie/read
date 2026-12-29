@@ -136,6 +136,9 @@
 		JMP2r
 	&quit
 		POP
+		( the §5.3 progress flushes at exit, before the plumb —
+		  persist-on-mutation, app.md §7.4 )
+		;pos-save JSR2
 		( the exit plumb: to: <return>, defaulting to launcher — the
 		  write fails honestly when no sys/ tree exists; the ROM is
 		  leaving either way )

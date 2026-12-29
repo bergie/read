@@ -360,7 +360,7 @@ BRK
 	;toc/on LDA #02 EQU ?&scan
 	!&repaint
 	&scan
-		;toc-scan-frames JSR2
+		;tsf JSR2
 		POP
 	&repaint
 	;page/dirty LDA #00 EQU ?&quiet
@@ -381,7 +381,7 @@ BRK
 		( the open prompt owns the keyboard: the line editor runs and
 		  nothing else sees the key, reader.md 5.4 )
 		;pr/mode LDA #00 EQU ?&plain
-			;prompt-key JSR2
+			;pk JSR2
 			!&paint
 		&plain
 		( the open drawer owns the keyboard: the drawer's keys run and

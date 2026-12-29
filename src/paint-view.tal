@@ -36,7 +36,7 @@
 	( the run paints through the layout painter — the hitbox table
 	  and the target arena belong to this ;page JSR2's pass alone )
 	;link-reset JSR2
-	;paint-cell ;lay/paint STA2
+	;pcel ;lay/paint STA2
 	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;lr JSR2
 	( the run's end is the next page's start )
 	SWP2 ;page/next-lo STA2
@@ -76,11 +76,11 @@
 		&app-name
 			#0001 #0000 #80 ;app-name ;paint-str JSR2
 	&with-indicator
-		;paint-indicator JSR2
+		;pi JSR2
 	JMP2r
 
 ( -- : build p.N/M in fmt-b, paint it right-aligned in the band )
-@paint-indicator ( -- )
+@pi ( -- )
 	#70 ;fmt-b STA
 	#2e ;fmt-b INC2 STA
 	;page/ord LDA2

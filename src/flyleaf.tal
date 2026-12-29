@@ -16,7 +16,7 @@
 ( the borrowed arena cells live in vars.tal beside link-arena )
 
 ( -- : the flyleaf's page: heading, unanchored notes, section counts )
-@paint-leaf ( -- )
+@plf ( -- )
 	;paint-clear JSR2
 	( the groups count first: the notes and the counts share the
 	  thirteen-row canvas through one render cursor )
@@ -43,7 +43,7 @@
 		;ann/j LDA #0c LTH ?&note-row
 		!&secs
 		&note-row
-			;leaf-note-line JSR2
+			;lnl JSR2
 			;leaf-put-row JSR2
 		&nnext
 			;ann/i LDA INC ;ann/i STA
@@ -86,7 +86,7 @@
 
 ( -- : stage one unanchored note's line: the kind's name from the
   vocabulary, then ": ", then the body, clipped to the row )
-@leaf-note-line ( -- )
+@lnl ( -- )
 	;leaf-stage-zero JSR2
 	;ann/p LDA2 #00cd ADD2 LDA ;leaf-kind-str JSR2
 	;leaf-puts JSR2

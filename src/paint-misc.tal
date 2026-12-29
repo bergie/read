@@ -68,7 +68,7 @@
 			;paint-bar LDA2 JSR2
 			JMP2r
 	&leaf
-		;paint-leaf JSR2
+		;plf JSR2
 		;paint-header JSR2
 		( the leaf's context: the bar = the leaf's verbs, HIG 7.8 )
 		;paint-bar LDA2 ORA ?&bar3

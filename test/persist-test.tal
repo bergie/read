@@ -1,0 +1,76 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( persist-test.tal — the persistence module's vectors: the 32-bit
+  decimal store/parse pair, the pos save/load round trip through the
+  real File device, and the state snapshot's key/value parse )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0008 tap-plan
+
+	( dec32-store: zero )
+	#0000 #0000 ;dec-t ;dec32-store JSR2
+	POP2
+	;dec-t LDA #30 EQU ;dec-t #0001 ADD2 LDA #00 EQU AND ;t-zero tap-ok
+	;dec-t #0002 ADD2 LDA #00 EQU ;t-zero-byte tap-ok
+
+	( dec32-store: the journal's size )
+	#6629 #0001 ;dec-t ;dec32-store JSR2
+	POP2
+	;dec-t ;s-91689 ;str-eq JSR2 ;t-size tap-ok
+
+	( dec32-store: past 64 K, the offset the vault leaves )
+	#0005 #0001 ;dec-t ;dec32-store JSR2
+	POP2
+	;dec-t ;s-65541 ;str-eq JSR2 ;t-64k tap-ok
+
+	( dec32-parse: the round trip of a 20-bit offset )
+	;s-65541 ;dec32-parse JSR2 ;t-parse-ok tap-ok
+	;pg/e LDA2 #0005 EQU2 ;pg/f LDA2 #0001 EQU2 AND
+	;t-parse-value tap-ok
+
+	( pos-save/pos-load through the real File device: a fixed hash
+	  zeroes the identity, the cells stage the facts )
+	#01 ;doc/open STA
+	#4000 ;doc/size-lo STA2
+	#0000 ;doc/size-hi STA2
+	#0003 ;doc/hash STA2
+	#0034 ;page/cur-lo STA2
+	#0000 ;page/cur-hi STA2
+	pos-save
+	#0000 ;page/cur-lo STA2
+	#0000 ;page/cur-hi STA2
+	pos-load ;t-round tap-ok
+
+	( the restored offset: the save's 0x0034 )
+	;pg/c LDA2 #0034 EQU2 ;pg/d LDA2 #0000 EQU2 AND
+	;t-round-value tap-ok
+
+	( the round-trip's file leaves the sandbox: delete it )
+	;pos-path JSR2
+	;pos/pbuf .File1/name DEO2
+	#00 .File1/delete DEO
+	#0a #18 DEO
+	tap-done
+BRK
+
+@dec-t $14
+@s-91689 "91689 00
+@s-65541 "65541 00
+@t-zero "zero 00
+@t-zero-byte "zero 20 "byte 00
+@t-size "size 00
+@t-64k "64k 00
+@t-parse-ok "parse 00
+@t-parse-value "parse 20 "value 00
+@t-round "round 00
+@t-round-value "round 20 "value 00
+
+~src/util.tal
+~src/util-num.tal
+~src/persist.tal
+~src/vars.tal
+~vendor/tap/tap.tal

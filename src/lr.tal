@@ -107,7 +107,7 @@
 				!&loop
 	&eof
 		POP
-		;inline-flush JSR2
+		;ifl JSR2
 		;lay/stop LDA #00 EQU ?&eof-norm
 		!&end
 		&eof-norm

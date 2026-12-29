@@ -29,7 +29,7 @@
 @toc-run ( -- )
 	;front-end LDA #01 EQU ?&done
 	&loop
-		;toc-scan-frames JSR2
+		;tsf JSR2
 		POP
 		;toc/on LDA #02 EQU ?&loop
 	&done

@@ -8,7 +8,7 @@
   a # is the section — its text (the run and the leading spaces
   stripped) copies into hl-sec, capped to the slot's 23 characters.
   No heading inside the window stages nothing, the field omits )
-@hl-section-run ( -- )
+@hsec ( -- )
 	#00 ;hl/secn STA
 	( the walk cursor: the selection's start offset )
 	;hl/a-lo LDA2

@@ -69,7 +69,7 @@
 		;pc/y LDA2
 		STHr
 		;pc/k LDA
-		;paint-cell
+		;pcel
 		JSR2
 		;pc/i LDA2 INC2 ;pc/i STA2
 		;pc/l2 LDA2 INC2 ;pc/l2 STA2
@@ -79,7 +79,7 @@
 	JMP2r
 
 ( x* y* b^ st^ -- : the layout cell painter for the screen )
-@paint-cell ( x* y* b^ st^ -- )
+@pcel ( x* y* b^ st^ -- )
 	;pc/st STA
 	;pc/c STA
 	( unmapped bytes clamp to the blank )

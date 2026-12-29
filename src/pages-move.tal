@@ -24,7 +24,7 @@
 	;page/cur-lo LDA2 ;page/cur-hi LDA2
 	;o32-zero JSR2 ?&start
 	;ring-pop JSR2 ?&from-ring
-	;pages-prev-4k JSR2
+	;pp4 JSR2
 	;paint-view JSR2
 	JMP2r
 	&from-ring
@@ -49,7 +49,7 @@
 
 ( -- : the ring is empty — walk back about 8 KB and align the page
   start to the nearest paragraph break before the old ;page JSR2 start )
-@pages-prev-4k ( -- )
+@pp4 ( -- )
 	( the candidate: cur - 0x8000, clamped at 0 )
 	;page/cur-hi INC LDA #00 EQU ?&maybe-zero
 	;page/cur-lo LDA2 ;page/cur-hi LDA2 #8000 ;o32-sub JSR2

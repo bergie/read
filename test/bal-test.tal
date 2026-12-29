@@ -72,7 +72,7 @@
 	#00 tap-check
 	( the composite routines: each followed by a clean-depth probe )
 	tap-mark
-	inline-flush
+	ifl
 	#00 tap-check
 	tap-mark
 	#00 tap-check
@@ -161,7 +161,7 @@ BRK
 	JMP2r
 @idx-paint ( -- )
 	JMP2r
-@paint-leaf ( -- )
+@plf ( -- )
 	JMP2r
 
 ~src/lib/font.tal

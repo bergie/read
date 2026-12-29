@@ -105,7 +105,7 @@ BRK
 	JMP2r
 @idx-paint ( -- )
 	JMP2r
-@paint-leaf ( -- )
+@plf ( -- )
 	JMP2r
 ~src/util.tal
 ~src/util-num.tal
@@ -126,6 +126,7 @@ BRK
 ~src/anncapture.tal
 ~src/ann-writer.tal
 ~src/ann-save.tal
+~src/persist.tal
 ~src/acts.tal
 ~src/paint.tal
 ~src/prompt.tal

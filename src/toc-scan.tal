@@ -1,7 +1,7 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( toc-scan.tal — the ToC walk: the frame-sliced scanner over the document bytes )
 
-@toc-scan-frames ( -- done^ )
+@tsf ( -- done^ )
 	#0200
 	&budget
 		DUP2 #0000 EQU2 ?&spent

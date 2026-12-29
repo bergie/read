@@ -1,0 +1,154 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( persist.tal — the reader's persistence: reader.md 5.3's progress
+  file `var/cache/pos/<doc_hash>.pos` — `<byte_offset>⇥<total_bytes>⇥<mtime>`
+  written on page turn (debounced 2 s) and exit, restored at open when
+  the total matches — and 11.8's margin mode, which rides the app.md
+  7.4 state snapshot `read.state` as one `key: value` line, saved on
+  every mutation and restored at boot. The File device's stat exposes
+  no modification time at this VM revision (the detail chars carry the
+  size only), so the pos line's mtime field writes 0 and is never
+  trusted: the restore verifies total_bytes against doc/size, the
+  staleness signal this VM can honestly observe. All access rides
+  File1; every operation re-issues the name, so it never disturbs the
+  document window's session. Scratch: pg/c..f park the values between
+  calls — the seek and the layout hold them only inside their own
+  walks; tmp/j..o, ditto. )
+
+( lo* hi* dst* -- len* : the 32-bit value's decimal digits,
+  NUL-terminated, most significant first. The decade table: each
+  digit counts the subtractions until the value drops under it. )
+@dec32-store ( lo* hi* dst* -- len* )
+	#00 ;tmp/n STA
+	#00 ;tmp/l STA
+	;tmp/o STA2
+	;pg/f STA2
+	;pg/e STA2
+	#09 ;tmp/m STA
+	&dec
+		( the decade parks in pg/c..d: the table is most-significant
+		  first, the walk counts down, so the index flips )
+		#09 ;tmp/m LDA SUB #00 SWP #0004 MUL2 ;dec-tab ADD2 LDA2
+		;pg/c STA2
+		#09 ;tmp/m LDA SUB #00 SWP #0004 MUL2 ;dec-tab ADD2 #0002 ADD2 LDA2
+		;pg/d STA2
+		#00 ;tmp/k STA
+		&sub
+			( the value under the decade ? the digit stands )
+			;pg/e LDA2 ;pg/f LDA2 ;pg/c LDA2 ;pg/d LDA2
+			;o32-lt JSR2 ?&emit
+			( the value minus the decade: the low word's o32-sub
+			  folds the borrow into the high; the decade's high word
+			  rides off next )
+			;pg/e LDA2 ;pg/f LDA2 ;pg/c LDA2 ;o32-sub JSR2
+			;pg/d LDA2 SUB2
+			;pg/f STA2 ;pg/e STA2
+			;tmp/k LDA INC ;tmp/k STA
+			!&sub
+		&emit
+		( the padding stops at the first nonzero digit )
+		;tmp/k LDA ;tmp/l LDA ORA ?&put
+		!&next
+		&put
+			;tmp/k LDA #30 ADD ;tmp/o LDA2 STA
+			;tmp/o LDA2 INC2 ;tmp/o STA2
+			;tmp/n LDA INC ;tmp/n STA
+			;tmp/k LDA #00 NEQ ;tmp/l STA
+		&next
+			;tmp/m LDA #00 EQU ?&done
+			;tmp/m LDA #01 SUB ;tmp/m STA
+			!&dec
+		#00 POP
+	&done
+	( the all-zero value: one honest digit )
+	;tmp/l LDA ?&end
+		#30 ;tmp/o LDA2 STA
+		;tmp/o LDA2 INC2 ;tmp/o STA2
+		;tmp/n LDA INC ;tmp/n STA
+	&end
+	#00 ;tmp/o LDA2 STA
+	;tmp/n LDA #00 SWP
+	JMP2r
+
+( stage* -- ok^ : one decimal field parsed into pg/e..f; the parse
+  cursor advances past the field in tmp/o. Non-digits end it; a field
+  with no digits parses false. )
+@dec32-parse ( stage* -- ok^ )
+	;tmp/o STA2
+	#0000 ;pg/e STA2
+	#0000 ;pg/f STA2
+	#00 ;tmp/k STA
+	&dig
+		;tmp/o LDA2 LDA
+		;tmp/d STA
+		;tmp/d LDA #00 EQU ?&end
+		( the separator tab is 0x09: the digit range starts above it )
+		;tmp/d LDA #0a LTH ?&end
+		;tmp/d LDA #3a GTH ?&end
+		( the digit: v = v*10 + d, through v*2 parked in pg/c..d )
+		;dbl32 JSR2
+		;pg/e LDA2 ;pg/c STA2
+		;pg/f LDA2 ;pg/d STA2
+		;dbl32 JSR2
+		;dbl32 JSR2
+		( v10 = v8 + v2: the low words add, the carry joins the highs )
+		;pg/e LDA2 ;pg/c LDA2 ADD2 DUP2 ;pg/e LDA2 LTH2 ;tmp/j STA
+		;pg/e STA2
+		;pg/f LDA2 ;pg/d LDA2 ADD2 ;tmp/j LDA #00 SWP ADD2
+		;pg/f STA2
+		( the digit rides in as the low addend, widened to a short )
+		;pg/e LDA2 ;pg/f LDA2 ;tmp/d LDA #30 SUB #00 SWP ;o32-add JSR2
+		;pg/f STA2 ;pg/e STA2
+		;tmp/k LDA INC ;tmp/k STA
+		;tmp/o LDA2 INC2 ;tmp/o STA2
+		!&dig
+		#00 POP
+	&end
+	;tmp/k LDA #00 NEQ
+	JMP2r
+
+( -- : the 32-bit value in pg/e..f doubles in place )
+@dbl32 ( -- )
+	;pg/e LDA2 ;pg/e LDA2 ADD2 DUP2 ;pg/e LDA2 LTH2 ;tmp/j STA
+	;pg/e STA2
+	;pg/f LDA2 ;pg/f LDA2 ADD2 ;tmp/j LDA #00 SWP ADD2
+	;pg/f STA2
+	JMP2r
+
+( -- : the pos path builds into pos/pbuf — never path-buf: the
+  document window's reopen re-issues that one's name )
+@pos-path ( -- )
+	;s-pos-dir ;pos/pbuf #000e ;mem-cpy JSR2
+	( the hash's sixteen hex digits, four per short, word order
+	  matching the record id's verified layout )
+	;doc/hash LDA2 ;pos/pbuf #000e ADD2 ;hex-store JSR2 POP2
+	;doc/hash #0002 ADD2 LDA2 ;pos/pbuf #0012 ADD2 ;hex-store JSR2 POP2
+	;doc/hash #0004 ADD2 LDA2 ;pos/pbuf #0016 ADD2 ;hex-store JSR2 POP2
+	;doc/hash #0006 ADD2 LDA2 ;pos/pbuf #001a ADD2 ;hex-store JSR2 POP2
+	;s-pos-ext ;pos/pbuf #001e ADD2 #0005 ;mem-cpy JSR2
+	JMP2r
+
+( -- : the pos line stages and lands in one write )
+@pos-save ( -- )
+	;doc/open LDA #00 EQU ?&off
+	;pos-path JSR2
+	( the store's dst parks under the call: the copy survives the
+	  three-arg pop, so the cursor = the dst + the returned length —
+	  the store leaves its own cursor at the digits' end, and adding
+	  the length again would double-step )
+	;pos-stage ;page/cur-lo LDA2 ;page/cur-hi LDA2 ;pos-stage ;dec32-store JSR2
+	ADD2 ;tmp/o STA2
+	#09 ;tmp/o LDA2 STA
+	;tmp/o LDA2 INC2 ;tmp/o STA2
+	;tmp/o LDA2 ;doc/size-lo LDA2 ;doc/size-hi LDA2 ;tmp/o LDA2 ;dec32-store JSR2
+	ADD2 ;tmp/o STA2
+	#09 ;tmp/o LDA2 STA
+	;tmp/o LDA2 INC2 ;tmp/o STA2
+	#30 ;tmp/o LDA2 STA
+	( the fields only — no NUL, no newline: the format is the line )
+	;pos/pbuf .File1/name DEO2
+	;tmp/o LDA2 INC ;pos-stage SUB2 .File1/length DEO2
+	;pos-stage .File1/write DEO2
+	#00 ;pos/due STA
+	&off JMP2r
+
+~src/persist2.tal

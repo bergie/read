@@ -44,7 +44,7 @@
   (capped at 38 so the line stays inside the row), Backspace drops the
   last byte above the prefix, Enter runs the mode's action, Esc closes
   without running. Everything else drops. )
-@prompt-key ( k^ -- )
+@pk ( k^ -- )
 	DUP #1b EQU ?&esc
 	DUP #0d EQU ?&run
 	( the composer's kind selector: 1-8 pick the §11.5 kind and

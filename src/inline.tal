@@ -3,7 +3,7 @@
   that feeds it: emphasis toggles, code spans, [label](target) links,
   ![alt](target) image placeholders and bare https:// autolinks. The
   block scanner in layout.tal drives ;ib JSR2 for content bytes and
-  ;inline-sep JSR2 at word boundaries; inline-flush emits the buffered word
+  ;inline-sep JSR2 at word boundaries; ifl emits the buffered word
   through the layout cell painter. Word bytes carry a per-byte style;
   a link word registers its hitbox when the flush sees the pending
   target captured into inl/tmp. )
@@ -105,7 +105,7 @@
 			#00 ;inl/state STA
 			#01 ;inl/pending STA
 			POP
-			;inline-flush JSR2
+			;ifl JSR2
 			JMP2r
 		&url-keep
 			( capture into the target staging too )

@@ -77,6 +77,7 @@ BRK
 ~src/toc-scan.tal
 ~src/toc-text.tal
 ~src/toc-view.tal
+~src/persist.tal
 ~src/acts.tal
 ~src/paint.tal
 ~vendor/regex/regex.tal
@@ -101,7 +102,7 @@ BRK
 	JMP2r
 @idx-paint ( -- )
 	JMP2r
-@paint-leaf ( -- )
+@plf ( -- )
 	JMP2r
 
 ~src/lib/font.tal

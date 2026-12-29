@@ -1,0 +1,131 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( persist2.tal — the chained continuation of src/persist.tal
+  (the 200-line module gate; the include chain lands at the same
+  stream position, so the assembly is byte-identical) )
+
+
+( -- ok^ : the pos file loads and validates: the total matches the
+  open document's measure and the offset sits inside. ok leaves the
+  offset in pg/c..d. )
+@pos-load ( -- ok^ )
+	;doc/open LDA #00 EQU ?&no
+	;pos-path JSR2
+	;pos/pbuf .File1/name DEO2
+	#0030 .File1/length DEO2
+	;pos-stage .File1/read DEO2
+	.File1/success DEI2 #00 EQU ?&no
+	!&parse
+	#00 POP
+	&no
+		#00
+		JMP2r
+	&parse
+		( bound the parse at what the device returned )
+		#00 ;pos-stage .File1/success DEI2 ADD2 STA
+		;pos-stage ;dec32-parse JSR2 ?&first
+		#00 JMP2r
+	&first
+		( the offset parks in ds/o: the second field's own v2 park
+		  lives in pg/c..d and would clobber it )
+		;pg/e LDA2 ;ds/o-lo STA2
+		;pg/f LDA2 ;ds/o-hi STA
+		;tmp/o LDA2 INC2 ;tmp/o STA2
+		;tmp/o LDA2 ;dec32-parse JSR2 ?&second
+		#00 JMP2r
+	&second
+		( the total matches the measure pass's size ? )
+		;pg/e LDA2 ;pg/f LDA2 ;doc/size-lo LDA2 ;doc/size-hi LDA2
+		;o32-eq JSR2 ?&size-ok
+		#00 JMP2r
+	&size-ok
+		( the offset inside the document ? the zero offset counts:
+		  the first page is a legal resume )
+		;ds/o-lo LDA2 ;ds/o-hi LDA #00 SWP ;pg/e LDA2 ;pg/f LDA2
+		;o32-lt JSR2 ?&ok
+		;ds/o-lo LDA2 ;ds/o-hi LDA #00 SWP ;o32-zero JSR2 ?&ok
+		#00 JMP2r
+	&ok
+		( the offset rides back into pg/c..d for the caller's seek )
+		;ds/o-lo LDA2 ;pg/c STA2
+		;ds/o-hi LDA #00 SWP ;pg/d STA2
+		#01
+		JMP2r
+
+( -- : the state snapshot stages and lands: one key: value line )
+@state-save ( -- )
+	;s-state ;state-stage #0008 ;mem-cpy JSR2
+	;margin/mode LDA #30 ADD ;state-stage #0008 ADD2 STA
+	#0a ;state-stage #0009 ADD2 STA
+	;s-state-path .File1/name DEO2
+	#000a .File1/length DEO2
+	;state-stage .File1/write DEO2
+	JMP2r
+
+( -- : the state snapshot loads; the margin key applies, anything
+  else passes — absent, corrupt or stale files fall back silently )
+@state-load ( -- )
+	;s-state-path .File1/name DEO2
+	#0030 .File1/length DEO2
+	;state-stage .File1/read DEO2
+	.File1/success DEI2 #00 EQU ?&try
+	!&try
+	#00 POP
+	&try
+		( bound the parse at what the device returned )
+		#00 ;state-stage .File1/success DEI2 ADD2 STA
+		( the key must match the literal's eight bytes — a prefix of
+		  the line: the full-string compare would reject "margin: 2" )
+		#00 ;tmp/k STA
+		&k
+			;tmp/k LDA #08 LTH ?&more
+			( all eight matched: the value's digit rides — it parks in
+			  tmp/d, whose compare must not consume the value itself )
+			;state-stage #0008 ADD2 LDA
+			;tmp/d STA
+			;tmp/d LDA #30 SUB #03 LTH ?&take
+			JMP2r
+			&take
+				;tmp/d LDA #30 SUB ;margin/mode STA
+				JMP2r
+			&more
+				;tmp/k LDA #00 SWP ;state-stage ADD2 LDA
+				;tmp/k LDA #00 SWP ;s-state ADD2 LDA
+				EQU ?&adv
+				( mismatch: the file is not ours — leave )
+				JMP2r
+				&adv
+					;tmp/k LDA INC ;tmp/k STA
+					!&k
+	JMP2r
+
+( -- : the debounce: the due write lands two seconds of frames after
+  the last turn, reader.md 5.3; the exit flushes immediately )
+@pos-tick ( -- )
+	;pos/due LDA ?&running
+	JMP2r
+	&running
+		;pos/cnt LDA2 INC2 ;pos/cnt STA2
+		;pos/cnt LDA2 #0078 LTH2 ?&wait
+		;pos-save JSR2
+	&wait JMP2r
+
+( the pos file's fixed pieces )
+@s-pos-dir "var/cache/pos/ 00
+@s-pos-ext ".pos 00
+( the state snapshot's pieces )
+@s-state-path "read.state 00
+@s-state "margin: 20 00
+
+( the decades, most significant first, each as lo, hi — raw bytes:
+  the '#' rune would assemble LIT2 opcodes into the table )
+@dec-tab
+	ca00 3b9a ( 1e9 )
+	e100 05f5 ( 1e8 )
+	9680 0098 ( 1e7 )
+	4240 000f ( 1e6 )
+	86a0 0001 ( 1e5 )
+	2710 0000 ( 1e4 )
+	03e8 0000 ( 1e3 )
+	0064 0000 ( 1e2 )
+	000a 0000 ( 1e1 )
+	0001 0000 ( 1e0 )

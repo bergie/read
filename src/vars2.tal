@@ -102,4 +102,10 @@
 |a699 @idx/on $1 ( the annotations index overlay: 0 closed, 1 open, 11.8 )
 @idx/sel $1
 @idx/ord $8 ( the paint order: the record indices, document order )
+|a6a8 @pos/pbuf $30 ( the §5.3 progress file's built path — its own
+  buffer: path-buf belongs to the document window's reopen )
+|a6d8 @pos-stage $30 ( the staged pos line )
+@pos/due $1 ( the debounced write's flag: 1 until the tick lands )
+@pos/cnt $2 ( the tick's frame counter, 120 = 2 s at 60 fps )
+|a70e @state-stage $30 ( the staged read.state line )
 |c000 @docwin $4000

@@ -142,7 +142,7 @@
 		( emit the marker literally: the current byte is still the
 		  marker character, buffered as a word of one )
 		;ib JSR2
-		;inline-flush JSR2
+		;ifl JSR2
 		( one gap cell for the marker's space )
 		;lay/x LDA #00 SWP ;view/cols LDA2 LTH2 ?&mark-gap
 		!&mark-done
@@ -194,7 +194,7 @@
 				#20 ;inline-put JSR2
 				;lay-step JSR2
 				;lay-step JSR2
-				;inline-flush JSR2
+				;ifl JSR2
 				#00 ;lay/bol STA
 				#00 ;lay/lastblank STA
 				!&loop

@@ -25,7 +25,7 @@
 	#01 ;doc/cont STA
 	( the stat: a missing file stats as ! padding, a directory as - —
 	  the landing is a named cell: a raw literal here once sat inside
-	  prompt-key's code and the 4 stat bytes clobbered the key gate )
+	  pk's code and the 4 stat bytes clobbered the key gate )
 	;path-buf .File1/name DEO2
 	#0004 .File1/length DEO2
 	;stat-buf .File1/stat DEO2
