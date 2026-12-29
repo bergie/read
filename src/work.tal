@@ -141,7 +141,9 @@
 		;tmp/i LDA INC ;tmp/i STA
 		!&ss
 		&ss-slash
-			POP
+			( the branch enters with an empty stack: the EQU consumed
+			  the char and the 2f, the JCI the flag — the stem's start
+			  parks after the slash, the walk continues above it )
 			;tmp/i LDA INC #00 SWP ;tmp/k STA2
 			;tmp/i LDA INC ;tmp/i STA
 			!&ss
@@ -192,7 +194,9 @@
 			;tmp/i LDA INC ;tmp/i STA
 			!&slug
 	&slug-done
-	( the length: the cursor minus the buffer's head, then the NUL )
-	;tmp/m LDA2 ;work/uri SUB2 ;work/un STA
+	( the length: the cursor minus the buffer's head, then the NUL —
+	  the NIP drops the short's high byte: the byte store only
+	  consumes the low one, and the high would sit on the stack )
+	;tmp/m LDA2 ;work/uri SUB2 NIP ;work/un STA
 	#00 ;tmp/m LDA2 STA
 	JMP2r
