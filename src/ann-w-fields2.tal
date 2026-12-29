@@ -1,0 +1,37 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( ann-w-fields2.tal — the chained continuation of src/ann-w-fields.tal
+  (the 200-line module gate; the include chain lands at the same
+  stream position, so the assembly is byte-identical) )
+
+@ann-w-puts ( s* -- )
+	&loop
+		( the pointer lives on the working stack the whole loop: the
+		  DUP2 pairs it with the byte for the LDA, the byte parks on
+		  the return stack while the dest re-pushes, the store pops
+		  the byte back under its address, and the INC2 advances the
+		  pointer that never left )
+		DUP2 LDA
+		DUP #00 EQU ?&done
+		( the byte stays under the address: the addr pushes after —
+		  the STA pops the address from the top, then the value )
+		;ann-w/buf LDA2
+		STA
+		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
+		INC2
+		!&loop
+	&done
+		POP POP2
+	JMP2r
+
+@ts-pad2 ( b^ dst* -- )
+	( the tens and the ones each push their digit char first, then
+	  the dest — the store pops the address from the top )
+	;tmp/p STA2
+	DUP #0a DIV #30 ADD
+	;tmp/p LDA2
+	STA
+	( the ones: b - t*10 — the SUB consumes the original byte )
+	DUP #0a DIV #0a MUL SUB #30 ADD
+	;tmp/p LDA2 INC2
+	STA
+	JMP2r

@@ -1,3 +1,72 @@
+( off* -- c^ : the window byte at the offset )
+@win-byte ( off* -- c^ )
+	;docwin SWP2 ADD2 LDA
+	JMP2r
+
+( -- : 11.4's section stages: walk the window backward from the
+  selection's start line by line; the first line whose first byte is
+  a # is the section — its text (the run and the leading spaces
+  stripped) copies into hl-sec, capped to the slot's 23 characters.
+  No heading inside the window stages nothing, the field omits )
+@hl-section-run ( -- )
+	#00 ;hl/secn STA
+	( the walk cursor: the selection's start offset )
+	;hl/a-lo LDA2
+	&line
+		( step back to the line's start )
+		&bol
+			DUP2 #0000 EQU2 ?&at-ls
+			( the previous byte: a newline means the line starts here )
+			DUP2 #0001 SUB2 ;win-byte JSR2
+			#0a EQU ?&at-ls
+			#01 SUB
+			!&bol
+		&at-ls
+		( the line's first byte = # ? )
+		DUP2 ;win-byte JSR2
+		#23 EQU ?&heading
+		( not a heading: continue above this line )
+		#01 SUB
+		!&line
+	&heading
+		( skip the # run, then the leading spaces — both walk forward )
+		&ticks
+			DUP2 ;win-byte JSR2 #23 EQU ?&tick-more
+			!&spaces
+			&tick-more
+			#01 ADD
+			!&ticks
+		&spaces
+			DUP2 ;win-byte JSR2 #20 EQU ?&sp-more
+			!&copy
+			&sp-more
+			#01 ADD
+			!&spaces
+		&copy
+			( copy to the line's end into hl-sec, capped )
+			#00 ;tmp/i STA
+			&cp
+				DUP2 ;win-byte JSR2
+				DUP #00 EQU ?&cp-done
+				DUP #0a EQU ?&cp-done
+				;tmp/i LDA #17 LTH ?&cp-put
+				!&cp-done
+				&cp-put
+				hl-sec ;tmp/i LDA #00 SWP ADD2
+				STA
+				#01 ADD
+				;tmp/i LDA INC ;tmp/i STA
+				!&cp
+			&cp-done
+			POP
+			;tmp/i LDA ;hl/secn STA
+			hl-sec ;hl/secn LDA #00 SWP ADD2
+			#00 SWP STA
+			JMP2r
+	&done
+		POP2
+	JMP2r
+
 @ann-w-fields ( -- )
 	( the staging pointer resets )
 	;ann-w-stage ;ann-w/buf STA2
@@ -80,6 +149,13 @@
 		;norm-from JSR2
 	;norm-buf ;ann-w-norm JSR2
 	;ann-w-nl JSR2
+	( section: 11.4's heading label — the capture's backward walk
+	  staged it; omitted when the window held no heading )
+	;hl/secn LDA #00 EQU ?&sec-done
+		;s-f-section ;ann-w-puts JSR2
+		;hl-sec ;ann-w-puts JSR2
+		;ann-w-nl JSR2
+	&sec-done
 	( kind: the key, then the token from the table, walked to the
 	  ;ann-w/kind JSR2 index )
 	;s-f-kind ;ann-w-puts JSR2
@@ -112,35 +188,5 @@
 	JMP2r
 
 ( s* -- : stage one NUL-terminated string, advancing the pointer )
-@ann-w-puts ( s* -- )
-	&loop
-		( the pointer lives on the working stack the whole loop: the
-		  DUP2 pairs it with the byte for the LDA, the byte parks on
-		  the return stack while the dest re-pushes, the store pops
-		  the byte back under its address, and the INC2 advances the
-		  pointer that never left )
-		DUP2 LDA
-		DUP #00 EQU ?&done
-		( the byte stays under the address: the addr pushes after —
-		  the STA pops the address from the top, then the value )
-		;ann-w/buf LDA2
-		STA
-		;ann-w/buf LDA2 INC2 ;ann-w/buf STA2
-		INC2
-		!&loop
-	&done
-		POP POP2
-	JMP2r
 
-@ts-pad2 ( b^ dst* -- )
-	( the tens and the ones each push their digit char first, then
-	  the dest — the store pops the address from the top )
-	;tmp/p STA2
-	DUP #0a DIV #30 ADD
-	;tmp/p LDA2
-	STA
-	( the ones: b - t*10 — the SUB consumes the original byte )
-	DUP #0a DIV #0a MUL SUB #30 ADD
-	;tmp/p LDA2 INC2
-	STA
-	JMP2r
+~src/ann-w-fields2.tal

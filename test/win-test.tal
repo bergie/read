@@ -155,6 +155,15 @@ BRK
 	POP
 @composer-save ( -- )
 	JMP2r
+@idx-open ( -- )
+	JMP2r
+@idx-close ( -- )
+	JMP2r
+@idx-key ( k^ -- )
+	POP
+	JMP2r
+@idx-paint ( -- )
+	JMP2r
 @paint-leaf ( -- )
 	JMP2r
 

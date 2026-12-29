@@ -96,6 +96,15 @@ BRK
 	POP
 @composer-save ( -- )
 	JMP2r
+@idx-open ( -- )
+	JMP2r
+@idx-close ( -- )
+	JMP2r
+@idx-key ( k^ -- )
+	POP
+	JMP2r
+@idx-paint ( -- )
+	JMP2r
 @paint-leaf ( -- )
 	JMP2r
 ~src/util.tal
@@ -191,6 +200,12 @@ BRK
 	0d =dict-leaf
 	00 1b 0000 =dict-close
 	00 6d 0000 =dict-mline
+	00
+( the annotations index: Esc closes, b pops the page ring back — 11.8 )
+@cat-index
+	0d =dict-index
+	00 1b 0000 =dict-close
+	00 62 0000 =dict-back
 	00
 @cat-toc
 	13 =dict-toc

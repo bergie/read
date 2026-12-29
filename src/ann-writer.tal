@@ -23,6 +23,8 @@
 
 @hl-capture ( -- )
 	;hl-norm-run JSR2
+	( the §11.4 section: the nearest heading above the selection )
+	;hl-section-run JSR2
 	( the prefix: 24 raw bytes before the selection, floored at the
 	  ;doc JSR2 head — the window [a-24, a) normalizes, its length
 	  min(24, a) decides the route before the pushes )

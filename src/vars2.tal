@@ -85,10 +85,21 @@
 |8a28 @fmt-b $18
 |8a40 @toast-buf $50
 |8a90 @spool-buf $200
-|8c90 @work/uri $60 ( the open document's resolved work URI, 11.2 )
+( the work cells, the stat landing and the page ring live in the free
+  gap after the layout rows: the vocabulary block (main.tal, emitted
+  after this include) owns |8c90..|8dcf, and every org into that span
+  gets stomped by the vocab's strings at assembly time — the ring's
+  pushes and the doc-open's stat wrote straight over the bar's cat
+  tables. The gap after hl/rows is claimed by nothing else. )
+|a3f8 @work/uri $60 ( the open document's resolved work URI, 11.2 )
 @work/un $1 ( its length )
 @work/author $20 ( the binding row's author, 0-length = unknown )
 @work/an $1
-|8d20 @stat-buf $4 ( the file stat's landing: 5.2's type byte rides first )
-|8d30 @ring $200 ( 128 four-byte page-return entries, pages.tal's cap — relocated out of the code image: the vendored regex's compile loop lives at the old 0x6a90 slot and every page-turn's ring write clobbered it mid-pattern )
+|a47a @stat-buf $4 ( the file stat's landing: 5.2's type byte rides first )
+|a480 @ring $200 ( 128 four-byte page-return entries, pages.tal's cap — relocated out of the code image: the vendored regex's compile loop lives at the old 0x6a90 slot and every page-turn's ring write clobbered it mid-pattern )
+|a680 @hl-sec $18 ( 11.4's section: the nearest heading's text, staged at capture )
+@hl/secn $1
+|a699 @idx/on $1 ( the annotations index overlay: 0 closed, 1 open, 11.8 )
+@idx/sel $1
+@idx/ord $8 ( the paint order: the record indices, document order )
 |c000 @docwin $4000

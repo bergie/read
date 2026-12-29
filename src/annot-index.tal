@@ -1,0 +1,203 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( annot-index.tal — the annotations index, reader.md 11.8: `a` opens
+  a document-order overlay of the merged records. Rows render
+  <glyph> <percent>% <section> <snippet> from the §11.2 merged table
+  (eight slots); [unanchored] records group last through one
+  insertion pass over the idx/ord permutation — the merged table
+  never moves, so the §5.1 spans keep pointing at their records.
+  §5.4's drawer pattern: rows number 1-9 for the direct jump, j/k
+  move the selection, Enter jumps (the pre-jump position pushes onto
+  the §5.3 page ring first), b pops the ring back, Esc closes. The
+  overlay's §11.8 scroll re-stream and the Tab/k layer+kind filters
+  land with their slices. Scratch: idx/*, the walks in tmp/*. )
+
+( -- : the overlay opens: the paint order rebuilds, the paint rides
+  the ordinary dirty repaint )
+@idx-open ( -- )
+	#01 ;idx/on STA
+	#00 ;idx/sel STA
+	;idx-sort JSR2
+	#01 ;page/dirty STA
+	JMP2r
+
+( -- )
+@idx-close ( -- )
+	#00 ;idx/on STA
+	#01 ;page/dirty STA
+	JMP2r
+
+( i^ -- record* : the paint order's i-th record's base )
+@idx-rec ( i^ -- record* )
+	#00 SWP ;idx/ord ADD2 LDA
+	#00 SWP #00d0 MUL2 ;annots ADD2
+	JMP2r
+
+( i^ -- r^ : the sort rank: the anchored record's start offset's low
+  half, the unanchored's ffff — past every offset )
+@idx-rank ( i^ -- r^ )
+	#00 SWP #00d0 MUL2 ;annots ADD2
+	DUP2 #00cf ADD2 LDA #01 AND #00 EQU ?&un
+	#00c8 ADD2 LDA2
+	JMP2r
+	&un
+	POP2
+	#ffff
+	JMP2r
+
+( -- : the paint order: one insertion pass over idx/ord )
+@idx-sort ( -- )
+	( the identity permutation )
+	#00 ;tmp/i STA
+	&ident
+		;tmp/i LDA ;ann/n LDA LTH #00 EQU ?&ident-done
+		( ord[i] := i )
+		;tmp/i LDA
+		;idx/ord ;tmp/i LDA #00 SWP ADD2
+		STA
+		;tmp/i LDA INC ;tmp/i STA
+		!&ident
+	&ident-done
+	#01 ;tmp/i STA
+	&ins
+		;tmp/i LDA ;ann/n LDA LTH #00 EQU ?&done
+		( the key parks: ord[i] )
+		;idx/ord ;tmp/i LDA #00 SWP ADD2 LDA ;tmp/k STA
+		( j = i - 1; the high bit marks the walk past the head )
+		;tmp/i LDA #01 SUB ;tmp/j STA
+		&shift
+			;tmp/j LDA #80 AND #00 NEQ ?&place
+			( ord[j] sorts before the key ? place : shift right )
+			;tmp/j LDA ;idx-rank JSR2
+			;tmp/k LDA ;idx-rank JSR2
+			LTH ?&place
+			( ord[j+1] := ord[j], then j walks left )
+			;idx/ord ;tmp/j LDA #00 SWP ADD2 LDA
+			;idx/ord ;tmp/j LDA #00 SWP ADD2 INC
+			STA
+			;tmp/j LDA #01 SUB ;tmp/j STA
+			!&shift
+		&place
+			( ord[j+1] := the key, then the next row inserts )
+			;tmp/k LDA
+			;idx/ord ;tmp/j LDA #00 SWP ADD2 INC
+			STA
+			;tmp/i LDA INC ;tmp/i STA
+			!&ins
+	&done
+	JMP2r
+
+( -- : the overlay's keys: §11.8's verbs over §5.4's pattern )
+@idx-key ( k^ -- )
+	DUP #1b EQU ?&esc
+	DUP #62 EQU ?&back
+	DUP #6a EQU ?&down
+	DUP #6b EQU ?&up
+	DUP #0d EQU ?&jump
+	( the digits 1-9: the direct jump — only when the row exists )
+	DUP #30 SUB
+	DUP #00 EQU ?&no-dig
+	DUP #09 GTH ?&no-dig
+	#01 SUB
+	DUP ;ann/n LDA LTH ?&dig
+	POP
+	JMP2r
+	&dig
+		;idx/sel STA
+		;idx-jump JSR2
+		POP
+		JMP2r
+	&no-dig
+		POP2
+		JMP2r
+	&esc
+		POP
+		;idx-close JSR2
+		JMP2r
+	&back
+		POP
+		( §5.3's ring: the pre-jump position returns )
+		;ring-pop JSR2 #00 EQU ?&back-done
+		( the popped page seeks, the overlay closes )
+		;page/cur-lo LDA2 ;page/cur-hi LDA2
+		;pages-seek JSR2
+		;idx-close JSR2
+		&back-done
+	JMP2r
+	&down
+		POP
+		( the selection walks down, the last row stays )
+		;idx/sel LDA INC DUP ;ann/n LDA LTH #00 EQU ?&down-done
+		;idx/sel STA
+		#01 ;page/dirty STA
+		&down-done
+	JMP2r
+	&up
+		POP
+		( the first row stays )
+		;idx/sel LDA #00 EQU ?&up-done
+		;idx/sel LDA #01 SUB ;idx/sel STA
+		#01 ;page/dirty STA
+		&up-done
+	JMP2r
+	&jump
+		POP
+		;idx-jump JSR2
+	JMP2r
+
+( -- : jump to the selected record's passage: the pre-jump position
+  pushes onto the §5.3 ring first, then the seek lands on it )
+@idx-jump ( -- )
+	;page/cur-lo LDA2 ;page/cur-hi LDA2 ;ring-push JSR2
+	( the record's start offset: the low pair rides, the hi pair
+	  stays zero — the parse keeps offsets in the low 64 K )
+	;idx/sel LDA ;idx-rec JSR2 #00c8 ADD2 LDA2
+	#0000
+	;pages-seek JSR2
+	;idx-close JSR2
+	JMP2r
+
+( slo shi -- p^ : the coarse display percent, floor(offset × 100 /
+  size): the product walks p = 0.. while size × p stays at or under
+  offset × 100, both through the §5.5 multiply helper; the park
+  lives in fmt-b, idle during a paint )
+@pct-of ( slo shi -- p^ )
+	#64 ;pr-mul100 JSR2
+	( the product's four words park, low to high )
+	;pg/c LDA2 ;fmt-b STA2
+	;pg/d LDA2 ;fmt-b #0002 ADD2 STA2
+	;pg/e LDA2 ;fmt-b #0004 ADD2 STA2
+	;pg/f LDA2 ;fmt-b #0006 ADD2 STA2
+	#00 ;tmp/k STA
+	#00 ;tmp/l STA
+	&walk
+		;tmp/k LDA #65 EQU ?&done
+		( size × tmp/k )
+		;doc/size-lo LDA2
+		;doc/size-hi LDA2
+		;tmp/k LDA
+		;pr-mul100 JSR2
+		( the product against the park, high words first: any word
+		  greater ends the walk, any word less keeps it )
+		;pg/f LDA2 ;fmt-b #0006 ADD2 LDA2
+		LTH2 ?&fit
+		GTH2 ?&done
+		;pg/e LDA2 ;fmt-b #0004 ADD2 LDA2
+		LTH2 ?&fit
+		GTH2 ?&done
+		;pg/d LDA2 ;fmt-b #0002 ADD2 LDA2
+		LTH2 ?&fit
+		GTH2 ?&done
+		;pg/c LDA2 ;fmt-b LDA2
+		GTH2 ?&done
+		&fit
+		( size × tmp/k ≤ offset × 100 : the percent's floor advanced )
+		;tmp/k LDA ;tmp/l STA
+		;tmp/k LDA INC ;tmp/k STA
+		!&walk
+	&done
+	;tmp/l LDA
+	JMP2r
+
+( c^ -- : the row cursor's byte, then it advances )
+
+~src/annot-index2.tal

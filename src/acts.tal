@@ -119,6 +119,7 @@
 	DUP #6c EQU ?&links     ( l )
 	DUP #69 EQU ?&info      ( i )
 	DUP #63 EQU ?&toc       ( c: contents )
+	DUP #61 EQU ?&index     ( a: the annotations index, 11.8 )
 	DUP #6d EQU ?&margin    ( m: the margin mode cycle, 11.8 )
 	DUP #67 EQU ?&goto      ( g )
 	DUP #3f EQU ?&help      ( ? )

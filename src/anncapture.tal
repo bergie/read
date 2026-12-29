@@ -29,6 +29,7 @@
 @s-f-prefix "prefix: 20 00
 @s-f-anchor "anchor: 20 00
 @s-f-suffix "suffix: 20 00
+@s-f-section "section: 20 00
 @s-f-kind "kind: 20 00
 @s-f-hash "doc_hash: 20 00
 @s-f-body "body: 20 00

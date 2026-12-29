@@ -20,6 +20,8 @@
 	( the drawer owns the keyboard while it is open )
 	;toc/on LDA #02 EQU ?&walk
 	;toc/on LDA ?&toc
+	( the annotations index owns the keyboard the same way: 11.8 )
+	;idx/on LDA ?&idxcat
 	( highlight mode rides the reading view's keys )
 	;hl/on LDA ?&hl
 	( the margin state picks the reading view's vocabulary: 11.8 —
@@ -47,6 +49,9 @@
 	#00 POP
 	&toc
 		;cat-toc
+		JMP2r
+	&idxcat
+		;cat-index
 		JMP2r
 	#00 POP
 	&hl

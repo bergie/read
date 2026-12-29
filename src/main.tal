@@ -387,10 +387,15 @@ BRK
 		( the open drawer owns the keyboard: the drawer's keys run and
 		  nothing else sees the key, reader.md 5.4 )
 		;toc/on LDA ?&toc-key
+		( the annotations index owns the keyboard the same way: 11.8 )
+		;idx/on LDA ?&idx-key
 			;ak JSR2
 			!&paint
 		&toc-key
 			;toc-key JSR2
+			!&paint
+		&idx-key
+			;idx-key JSR2
 			!&paint
 	&paint
 		( the console front-end has no frame vector: it repaints
@@ -494,6 +499,10 @@ BRK
 ~src/toc-view.tal
 ~vendor/regex/regex.tal
 ~src/bar.tal
+( the index rides last: every reference it makes to the modules
+  above is backward, and backward references resolve as they emit —
+  only forward references ever occupy the assembler's table )
+~src/annot-index.tal
 ~src/lib/font.tal
 ( the menubar's zoom labels: the reader renders the bar at the body
   cut's 8x8 step, and the boot stores the atlas pointer directly, so
@@ -525,6 +534,7 @@ BRK
 @dict-page "Page 00
 @dict-doc "Doc 00
 @dict-toc "ToC 00
+@dict-index "Annot 00
 @dict-go "Go 00
 @dict-search "Find 00
 @dict-back "Back 00
@@ -577,6 +587,11 @@ BRK
 	00 1b 0000 =dict-close
 	00 20 0000 =dict-page
 	00 31 0000 =dict-jump
+	00
+@cat-index
+	0d =dict-index
+	00 1b 0000 =dict-close
+	00 62 0000 =dict-back
 	00
 @cat-walk
 	0d =dict-toc

@@ -67,6 +67,15 @@
 		( the drawer opens: the ToC scan, reader.md 5.4 )
 		;toc-open JSR2
 		JMP2r
+	&index
+		POP
+		( the annotations index: a document-order overlay, 11.8 —
+		  the toc's drawer closes first, the overlays never stack )
+		;toc/on LDA #00 EQU ?&idx-go
+			;toc-close JSR2
+			&idx-go
+			;idx-open JSR2
+			JMP2r
 	&margin
 		POP
 		( the cycle: on, off, flyleaf — 11.8; entering the flyleaf

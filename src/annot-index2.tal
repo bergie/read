@@ -1,0 +1,109 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( annot-index2 — the chained continuation of src/annot-index.tal
+  (the 200-line module gate; the include chain lands at the same
+  stream position, so the assembly is byte-identical) )
+
+@idx-putb ( c^ -- )
+	;tmp/o LDA2 STA
+	;tmp/o LDA2 INC2 ;tmp/o STA2
+	JMP2r
+
+( i^ -- : one row's text stages into the spool's head in the §11.8
+  grammar: <percent>% <section> <snippet>, the unanchored's percent
+  slot an honest dash, 38 columns clipped )
+@idx-row ( i^ -- )
+	;spool-buf ;tmp/o STA2
+	;tmp/n STA
+	( the record's base parks )
+	;tmp/n LDA ;idx-rec JSR2 ;tmp/p STA2
+	( the anchored renders the percentage, the unanchored the dash )
+	;tmp/p LDA2 #00cf ADD2 LDA #01 AND #00 EQU ?&un
+		( the percent: offset's low pair against the size )
+		;tmp/p LDA2 #00c8 ADD2 LDA2
+		#0000
+		;pct-of JSR2
+		( the tens and the ones split by tens subtraction, §2.3's
+		  leading zero keeps the column )
+		;tmp/m STA
+		#00 ;tmp/j STA
+		&tens
+			;tmp/m LDA #0a LTH ?&tens-done
+			;tmp/m LDA #0a SUB ;tmp/m STA
+			;tmp/j LDA INC ;tmp/j STA
+			!&tens
+		&tens-done
+		;tmp/j LDA #30 ADD ;idx-putb JSR2
+		;tmp/m LDA #30 ADD ;idx-putb JSR2
+		#25 ;idx-putb JSR2
+		!&sec
+	&un
+		( the percent slot: the absent-value dash, §2.3's pattern )
+		#2d ;idx-putb JSR2
+		#2d ;idx-putb JSR2
+	#20 ;idx-putb JSR2
+	&sec
+	#00 ;tmp/j STA
+		( the section: ten columns capped, then the separator )
+		;tmp/p LDA2 #0070 ADD2 ;tmp/j LDA #00 SWP ADD2 LDA
+		DUP #00 EQU ?&sec-done
+		;idx-putb JSR2
+		;tmp/j LDA INC ;tmp/j STA
+		!&sec
+	&sec-done
+	#20 ;idx-putb JSR2
+	( the snippet: the anchored's anchor, the unanchored's body,
+	  filling the row's remainder )
+	;tmp/p LDA2 #00cf ADD2 LDA #01 AND #00 EQU ?&body-snip
+		;tmp/p LDA2 #0018 ADD2
+		!&snip
+	&body-snip
+		;tmp/p LDA2 #0088 ADD2
+	&snip
+		( the row holds 38: the rest = 38 minus the cursor's step )
+		#0026 ;tmp/o LDA2 ;spool-buf SUB2 SUB2
+		DUP #00 EQU ?&snip-done
+		OVR2 LDA
+		DUP #00 EQU ?&snip-done
+		;idx-putb JSR2
+		INC2
+		!&snip
+	&snip-done
+	POP2
+	( the row NUL-terminates for paint-str )
+	#00 ;tmp/o LDA2 STA
+	JMP2r
+
+( -- : the overlay paints over the content region: the heading, then
+  the records in the §11.8 row grammar, the §5.4 selection's §2.3
+  inverted blend on its kind glyph )
+@idx-paint ( -- )
+	;paint-clear JSR2
+	( the heading, §5.4's title style )
+	#0002 ;view/y0 LDA2 #80 ;s-idx-head ;paint-str JSR2
+	( the rows: the text first, then the §11.5 kind glyph over the
+	  row's head cell — the §2.3 inverted blend marks the §5.4
+	  selection )
+	#00 ;tmp/i STA
+	&rows
+		;tmp/i LDA ;ann/n LDA LTH #00 EQU ?&done
+		( the row's text stages, then paints one cell in )
+		;tmp/i LDA ;idx-row JSR2
+		#0001 ;view/x0 LDA2 ;tmp/i LDA INC #00 SWP ADD2
+		;spool-buf
+		#00
+		;paint-str JSR2
+		( the kind's §11.5 tile at the row's head cell )
+		;tmp/i LDA ;idx-rec JSR2 #00cd ADD2 LDA
+		#00 SWP #0008 MUL2 ;gfx-ann ADD2
+		.Screen/addr DEO2
+		;view/x0 LDA2 .Screen/x DEO2
+		;view/y0 LDA2 ;tmp/i LDA INC #00 SWP ADD2 #0010 MUL2
+		.Screen/y DEO2
+		( the §2.3 inverted blend: 5 on the §5.4 selection, 1 else )
+		;tmp/i LDA ;idx/sel LDA EQU #04 ADD .Screen/sprite DEO
+		;tmp/i LDA INC ;tmp/i STA
+		!&rows
+	&done
+	JMP2r
+
+@s-idx-head "Annotations 00
