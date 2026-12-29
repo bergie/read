@@ -189,6 +189,7 @@ BRK
 ~src/ann-writer.tal
 ~src/ann-save.tal
 ~src/persist.tal
+~src/card.tal
 ~src/acts.tal
 ~src/paint.tal
 ~src/prompt.tal

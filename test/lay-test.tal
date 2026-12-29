@@ -126,6 +126,7 @@ BRK
 ~src/toc-text.tal
 ~src/toc-view.tal
 ~src/persist.tal
+~src/card.tal
 ~src/acts.tal
 ~src/paint.tal
 ~vendor/regex/regex.tal
