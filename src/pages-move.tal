@@ -8,6 +8,8 @@
 	;page/ord LDA2 INC2 ;page/ord STA2
 	;page/next-lo LDA2 ;page/cur-lo STA2
 	;page/next-hi LDA2 ;page/cur-hi STA2
+	( the position mutated: the §5.3 write is due, debounced )
+	#01 ;pos/due STA
 	;paint-view JSR2
 	JMP2r
 	&last
@@ -25,6 +27,7 @@
 	;o32-zero JSR2 ?&start
 	;ring-pop JSR2 ?&from-ring
 	;pp4 JSR2
+	#01 ;pos/due STA
 	;paint-view JSR2
 	JMP2r
 	&from-ring
@@ -38,6 +41,7 @@
 		&ord-floor
 			POP2 #0001 ;page/ord STA2
 		&ord-done
+		#01 ;pos/due STA
 		;paint-view JSR2
 		JMP2r
 	&start
@@ -127,6 +131,7 @@
 		;pg/e LDA2 ;page/next-lo STA2
 		;pg/f LDA2 ;page/next-hi STA2
 		;pg/a LDA #00 SWP ;page/ord STA2
+		#01 ;pos/due STA
 		;paint-view JSR2
 	JMP2r
 
@@ -159,5 +164,6 @@
 		;pg/hi INC LDA ;page/cur-hi INC STA
 		( the indicator follows the goto )
 		;pg/b LDA2 ;page/ord STA2
+		#01 ;pos/due STA
 		;paint-view JSR2
 	JMP2r

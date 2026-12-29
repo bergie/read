@@ -36,13 +36,12 @@
 		;paint-empty JSR2
 		JMP2r
 	&doc
-		( the annotations index overlays everything: 11.8 )
+		( the annotations index overlays everything: 11.8 — the jump
+		  lands on its painter below; the closed index falls through to
+		  the drawer and the page )
 		;idx/on LDA ?&idx-paint
 		( the open drawer rides over the view, reader.md 5.4 )
 		;toc/on LDA ?&toc-paint
-		&idx-paint
-			;idx-paint JSR2
-			JMP2r
 		( the flyleaf replaces the page — 11.8's frontispiece )
 		;margin/mode LDA #02 EQU ?&leaf
 		;paint-page JSR2
@@ -58,6 +57,9 @@
 			JMP2r
 		( the open prompt rides over the bar row )
 		;prompt-paint JSR2
+		JMP2r
+	&idx-paint
+		;idx-paint JSR2
 		JMP2r
 	&toc-paint
 		;toc-paint JSR2

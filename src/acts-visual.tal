@@ -103,6 +103,9 @@
 			;hl-esc JSR2
 			#02 ;margin/mode STA
 		&margin-paint
+			( the mode persists like view state: saved on every
+			  mutation, app.md §7.4, reader.md §11.8 )
+			;state-save JSR2
 			;paint-view JSR2
 			JMP2r
 	&goto

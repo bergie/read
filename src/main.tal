@@ -31,6 +31,10 @@
 	;plumb-def ;plumb-ret #0009 ;mem-cpy JSR2
 	( the host's open request consumes at reset — reader.md §10 )
 	;open-consume JSR2
+	( the view state restores before the first paint — the margin
+	  mode's `read.state` snapshot, app.md §7.4; absent or corrupt
+	  files fall back silently to the defaults already in RAM )
+	;state-load JSR2
 	( the front-end: a host without a Screen device reports width zero )
 	.Screen/width DEI2 #0000 EQU2 ?&con-mode
 	( the screen front-end )
@@ -226,6 +230,13 @@ BRK
 @open-apply ( -- )
 	;open-flags LDA #02 AND ?&seek
 	;open-flags LDA #04 AND ?&goto
+	( no view request: the §5.3 progress restores — the pos file's
+	  total matches the measure pass's size, so the offset rides into
+	  the seek; a request wins, app.md §7.6 )
+	;pos-load JSR2 ?&resume
+	JMP2r
+	&resume
+		;pg/c LDA2 ;pg/d LDA2 ;pages-seek JSR2
 	JMP2r
 	&seek
 		;open-cur-lo LDA2 ;open-cur-hi LDA2
@@ -356,6 +367,8 @@ BRK
 
 ( -- : the screen vector: the dirty-gated repaint, HIG §4.1 )
 @on-screen ( -> )
+	( the §5.3 progress write's debounce rides every frame )
+	;pos-tick JSR2
 	( the drawer's walk slices through the frame vector, reader.md 5.4 )
 	;toc/on LDA #02 EQU ?&scan
 	!&repaint
@@ -503,6 +516,10 @@ BRK
   above is backward, and backward references resolve as they emit —
   only forward references ever occupy the assembler's table )
 ~src/annot-index.tal
+( persistence rides after the index: every call it makes to the
+  modules above is backward, and backward references resolve as they
+  emit — only forward references ever occupy the assembler's table )
+~src/persist.tal
 ~src/lib/font.tal
 ( the menubar's zoom labels: the reader renders the bar at the body
   cut's 8x8 step, and the boot stores the atlas pointer directly, so

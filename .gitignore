@@ -4,3 +4,5 @@ edit.state
 gdoc*.md
 rom/
 toolchain/
+var/
+read.state

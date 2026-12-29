@@ -174,13 +174,13 @@
 	@src/scratch $40
 
 @dict/mem ( str\0, str\0, str\0, .. )
-	$5400 &memend
+	$5280 &memend
 
 @refs/mem ( addr*, symbol*, type-fn* )
-	$6f00 &memend
+	$6e80 &memend
 
 @syms/mem ( addr*, SymType, len, dict*, ?\0 )
-	$2900 &memend
+	$2b00 &memend
 
 @rom/mem ( zeropage )
 	$100
