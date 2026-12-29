@@ -108,4 +108,9 @@
 @pos/due $1 ( the debounced write's flag: 1 until the tick lands )
 @pos/cnt $2 ( the tick's frame counter, 120 = 2 s at 60 fps )
 |a70e @state-stage $30 ( the staged read.state line )
+|a740 @card/on $1 ( the §11.7 pop-up card: 0 closed, 1 open )
+@card/slot $1 ( the card's record's table index )
+@card/row $1 ( the span's line the card anchors to )
+@card/p $2 ( the record's base pointer, parked for the paint )
+@card/ty $2 ( the panel's pixel y, computed from the anchor row )
 |c000 @docwin $4000

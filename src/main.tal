@@ -199,8 +199,12 @@ BRK
 	( arguments past the second drop, but the buffer resets )
 	!&reset
 	&path
-		( the stage becomes the path; the open file's path loses )
+		( the stage becomes the path; the open file's path loses —
+		  the copy ends with the NUL the File device's name read
+		  stops at: the RAM under the buffer's tail is the code
+		  image, and a name that runs into it stats as missing )
 		;arg-stage ;path-buf ;arg-n INC LDA #00 SWP ;mem-cpy JSR2
+		#00 ;path-buf ;arg-n INC LDA #00 SWP ADD2 STA
 		;arg-n INC LDA #00 SWP ;path/len STA2
 		!&reset
 	&view
@@ -397,6 +401,12 @@ BRK
 			;pk JSR2
 			!&paint
 		&plain
+		( the open card owns the keyboard: Esc closes, 11.7 — the rest
+		  falls through to the reader's keys )
+		;card/on LDA #00 EQU ?&card-open-k
+			;card-key JSR2
+			!&paint
+		&card-open-k
 		( the open drawer owns the keyboard: the drawer's keys run and
 		  nothing else sees the key, reader.md 5.4 )
 		;toc/on LDA ?&toc-key
@@ -445,6 +455,12 @@ BRK
 			POP
 			.Mouse/x DEI2
 			.Mouse/y DEI2
+			( a tap on a line carrying an annotation opens its card
+			  — 11.7's compact activation; the spans' rows answer )
+			;card-at JSR2 ?&pv
+			( no annotation on this line: the selection anchors )
+			.Mouse/x DEI2
+			.Mouse/y DEI2
 			;hl-at JSR2
 			;hl-mark JSR2
 			;paint-view JSR2
@@ -488,6 +504,11 @@ BRK
 ~src/work.tal
 ~src/normal.tal
 ~src/recfile.tal
+( the card's code rides early: its ~350 bytes must land below the
+  vars' static region at |8890 — the late position overlaid the
+  path/pat/prompt buffers with code, and every runtime write to them
+  corrupted the card's painter )
+~src/card.tal
 ~src/annot.tal
 ~src/annotfields.tal
 ~src/annsearch.tal

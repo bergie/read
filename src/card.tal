@@ -1,0 +1,217 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( card.tal — the §11.7 compact-viewport pop-up card: activating an
+  annotated span (a pointer tap on the span's line, or the index's
+  Enter after its jump) opens a floating panel anchored adjacent to
+  the span's line, §5.4's §2.3 inverted blend over the content
+  region. Three rows: the §11.5 kind glyph and its token, the body
+  clipped to the row, the section. Esc closes. The card is
+  render-only in this slice: the edit-in-editor verb and the body
+  links land with theirs. Scratch: tmp/b, tmp/i, tmp/j, tmp/k, tmp/o
+  — the mem-cpy's length cell rides as the kind's counter, idle
+  during a paint. spool-buf stages the body's clip; the index
+  painter owns it only while the overlay is up, and the card
+  replaces the overlay, never stacks with it. )
+
+( slot^ row^ -- : the card opens anchored to the span's line )
+@card-open ( slot^ row^ -- )
+	;card/row STA
+	;card/slot STA
+	#01 ;card/on STA
+	#01 ;page/dirty STA
+	JMP2r
+
+( k^ -- : the card owns the keyboard — the drawer's model: Esc
+  closes, nothing else sees the key. The close is two cells and a
+  dirty flag, inlined here: the key's esc path is its only caller )
+@card-key ( k^ -- )
+	DUP #1b EQU ?&esc
+	POP
+	JMP2r
+	&esc
+		POP
+		#00 ;card/on STA
+		#01 ;page/dirty STA
+	JMP2r
+
+( key^ cmp^ ret^ -- val^|ff : walk the spans' table; the span whose
+  byte at the cmp offset equals the key returns its byte at the ret
+  offset; ff when no span answers. The card's two lookups ride this:
+  the tap's row finds the record (cmp 9, ret 8), the index's slot
+  finds the anchor row (cmp 8, ret 9). The key parks in tmp/m so the
+  loop's stack stays empty — a residue here would ride into the
+  compare and answer every span )
+@card-span ( key^ cmp^ ret^ -- val^|ff )
+	( the pops run top-down: the ret parked first, the key last )
+	;tmp/o STA
+	;tmp/j STA
+	;tmp/m STA
+	#00 ;tmp/i STA
+	&w
+		;tmp/i LDA ;span/n LDA LTH ?&check
+		#ff
+		JMP2r
+	&check
+		;spans ;tmp/i LDA #00 SWP #000c MUL2 ADD2
+		;card/p STA2
+		( the offset rides as a byte; the ADD2 reads a short )
+		;card/p LDA2 ;tmp/j LDA #00 SWP ADD2 LDA
+		( the cmp byte: ff marks the unplaced span — never a key )
+		DUP #ff EQU ?&next
+		DUP ;tmp/m LDA EQU ?&hit
+		!&next
+	&hit
+		( the duplicate byte drops; the ret offset answers )
+		POP
+		;card/p LDA2 ;tmp/o LDA #00 SWP ADD2 LDA
+		JMP2r
+	&next
+		POP
+		;tmp/i LDA INC ;tmp/i STA
+		!&w
+	JMP2r
+
+( x* y* -- f^ : a tap on a line carrying an annotation opens its
+  card and reports true; the pointer's cell row looks the span up )
+@card-at ( x* y* -- f^ )
+	( the row: the y inside the content region, cell-scaled — the
+	  view's origin rides in cells, so it scales to pixels first )
+	;view/y0 LDA2 #0010 MUL2 SUB2 #0010 DIV2
+	( the row parks as a short; the tap's column drops — the x
+	  rides BELOW the y on the stack, so it cannot be popped until
+	  the row is parked )
+	;tmp/n STA2
+	POP2
+	( a copy of the parked row feeds the span's lookup )
+	;tmp/n LDA
+	#09 #08 ;card-span JSR2
+	DUP #ff EQU ?&miss
+	( the span's record opens, anchored to the tapped row )
+	;tmp/n LDA
+	;card-open JSR2
+	#01
+	JMP2r
+	&miss
+		POP
+		#00
+	JMP2r
+
+( slot^ -- : open the record's card — the span's waiting row
+  anchors it when one resolved, the top row when none did )
+@card-of ( slot^ -- )
+	( the slot parks: the lookup's key and the open's arg both
+	  read it back — a SWP here would ride one byte short )
+	DUP ;tmp/n STA
+	#08 #09 ;card-span JSR2
+	DUP #ff EQU ?&top
+	( the span's wait-row anchors the card )
+	;tmp/n LDA
+	;card-open JSR2
+	JMP2r
+	&top
+		POP
+		( no row resolved: the card anchors at the top )
+		#00
+		;tmp/n LDA
+		;card-open JSR2
+	JMP2r
+
+( -- : the floating panel, §5.4's inverted blend )
+@card-paint ( -- )
+	( the record's base parks )
+	;card/slot LDA #00 SWP #00d0 MUL2 ;annots ADD2
+	;card/p STA2
+	( the anchor: one row below the span's line, clamped at the
+	  content's bottom edge — a card near the floor swings above its
+	  line instead )
+	;card/row LDA #03 ADD ;view/rows LDA LTH ?&below
+		;card/row LDA #02 SUB #00 SWP
+		!&anchored
+	&below
+		;card/row LDA INC #00 SWP
+	&anchored
+		;view/y0 LDA2 ADD2 #0010 MUL2
+		;card/ty STA2
+	( the panel: three rows of the solid tile at the §2.3 inverted
+	  blend, the text's width, one cell in from the gutter )
+	#00 ;tmp/i STA
+	&row
+		;tmp/i LDA #03 LTH ?&col
+		!&fill-done
+	&col
+		#00 ;tmp/j STA
+	&cell
+		;tmp/j LDA #26 LTH ?&draw
+		!&row-next
+	&draw
+		;view/x0 LDA2 ;tmp/j LDA #00 SWP ADD2 #0008 MUL2 INC2
+		.Screen/x DEO2
+		;card/ty LDA2 ;tmp/i LDA #00 SWP ADD2 #0010 MUL2
+		.Screen/y DEO2
+		;gfx-solid .Screen/addr DEO2
+		#05 .Screen/sprite DEO
+		;tmp/j LDA INC ;tmp/j STA
+		!&cell
+	&row-next
+		;tmp/i LDA INC ;tmp/i STA
+		!&row
+	&fill-done
+	( row one: the §11.5 glyph, then the kind's token — the token's
+	  counter parks in tmp/k so the loop's stack never holds it )
+	;card/p LDA2 #00cd ADD2 LDA
+	#00 SWP #0008 MUL2 ;gfx-ann ADD2
+	.Screen/addr DEO2
+	;view/x0 LDA2 INC #0008 MUL2
+	.Screen/x DEO2
+	;card/ty LDA2 .Screen/y DEO2
+	#05 .Screen/sprite DEO
+	;card/p LDA2 #00cd ADD2 LDA
+	;tmp/k STA
+	;t-kind ;tmp/b STA2
+	&skip
+		;tmp/k LDA #00 EQU ?&found
+		;tmp/b LDA2 LDA
+		#00 EQU ?&step-done
+		( the token's char: drop, advance, loop )
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&skip
+	&step-done
+		( the NUL passed: the next token's head, the counter's tick )
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		;tmp/k LDA INC ;tmp/k STA
+		!&skip
+	&found
+		( the token's leading NUL drops; the string rides )
+		;tmp/b LDA2 INC2
+		;view/x0 LDA2 INC INC #0008 MUL2
+		.Screen/x DEO2
+		;card/ty LDA2 .Screen/y DEO2
+		#80
+		;paint-str JSR2
+	( row two: the body, clipped to the card's width )
+	;card/p LDA2 #0088 ADD2
+	;spool-buf ;tmp/o STA2
+	#00 ;tmp/j STA
+	&clip
+		;tmp/j LDA #00 SWP #0022 LTH2 #00 EQU ?&clip-done
+		( the byte parks in tmp/l: the store reads it back )
+		;tmp/o LDA2 LDA
+		;tmp/l STA
+		;tmp/l LDA #00 EQU ?&clip-done
+		;tmp/o LDA2 STA
+		;tmp/o LDA2 INC2 ;tmp/o STA2
+		;tmp/j LDA INC ;tmp/j STA
+		!&clip
+	&clip-done
+		#00 ;tmp/o LDA2 STA
+		;view/x0 LDA2 INC INC #0008 MUL2
+		.Screen/x DEO2
+		;card/ty LDA2 #0010 ADD2 .Screen/y DEO2
+		#80 ;spool-buf
+		;paint-str JSR2
+	( row three: the section )
+	;view/x0 LDA2 INC INC #0008 MUL2
+	.Screen/x DEO2
+	;card/ty LDA2 #0020 ADD2 .Screen/y DEO2
+	#80 ;card/p LDA2 #0070 ADD2
+	;paint-str JSR2
+	JMP2r

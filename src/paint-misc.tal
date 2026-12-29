@@ -40,6 +40,9 @@
 		  lands on its painter below; the closed index falls through to
 		  the drawer and the page )
 		;idx/on LDA ?&idx-paint
+		( the card overlays the page, 11.7: the jump lands on its
+		  painter below; the closed card falls through )
+		;card/on LDA ?&card-paint
 		( the open drawer rides over the view, reader.md 5.4 )
 		;toc/on LDA ?&toc-paint
 		( the flyleaf replaces the page — 11.8's frontispiece )
@@ -60,6 +63,9 @@
 		JMP2r
 	&idx-paint
 		;idx-paint JSR2
+		JMP2r
+	&card-paint
+		;card-paint JSR2
 		JMP2r
 	&toc-paint
 		;toc-paint JSR2

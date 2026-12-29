@@ -153,6 +153,9 @@
 	;idx/sel LDA ;idx-rec JSR2 #00c8 ADD2 LDA2
 	#0000
 	;pages-seek JSR2
+	( the record's card opens on the passage — 11.8's Enter opens
+	  the card; the row = the span's waiting row when one resolved )
+	;idx/sel LDA ;card-of JSR2
 	;idx-close JSR2
 	JMP2r
 
