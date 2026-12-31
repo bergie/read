@@ -161,7 +161,7 @@
 @lambda/mem $100 &memend
 
 @macros/mem ( dict-name*, used, dict-body* )
-	$200 &memend
+	$140 &memend
 
 @src/depth $1
 	@src/done $1
@@ -177,7 +177,7 @@
 	$5340 &memend
 
 @refs/mem ( addr*, symbol*, type-fn* )
-	$6e40 &memend
+	$6f00 &memend
 
 @syms/mem ( addr*, SymType, len, dict*, ?\0 )
 	$2a80 &memend
