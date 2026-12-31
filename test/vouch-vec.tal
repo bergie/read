@@ -1,0 +1,102 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( vouch-vec.tal — the vouch-test vectors: the TAP messages, the
+  expected bytes, the two-descriptor and interleaved sidecar texts,
+  the append scan needles, and the 16-bit length walker the staging
+  rides — str-len's byte counter wraps past 255 )
+
+@m-count "vouch-skip-record-count 00
+@m-anch0 "vouch-record0-anchor 00
+@m-kind0 "vouch-record0-kind 00
+@m-id1 "vouch-record1-id 00
+@m-anch1 "vouch-record1-anchor 00
+@m-int-count "vouch-interleaved-count 00
+@m-int-id2 "vouch-interleaved-id2 00
+@m-scan-no "vouch-scan-plain 00
+@m-scan-yes "vouch-scan-descriptor 00
+@m-scan-nl "vouch-scan-newline-pin 00
+@m-scan-ann "vouch-scan-annotation 00
+
+@e-anch "custody 20 "transfer 00
+@e-anch1 "second 20 "one 00
+@e-id1 "h-99aa 00
+@e-id2 "h-bb22 00
+
+( the two-descriptor sidecar: annotations, then the Vouch set with a
+  chain — the second vouch targets the first, the P35 isnad shape )
+@s-car
+	"%rec: 20 "Annotation 0a
+	"work: 20 "urn:ietf:rfc:4838 0a
+	0a
+	"id: 20 "h-4c81e02a91f03b12 0a
+	"author: 20 "bergie 0a
+	"created: 20 "2026-12-09T22:41:00Z 0a
+	"anchor: 20 "custody 20 "transfer 0a
+	"kind: 20 "contra 0a
+	0a
+	"id: 20 "h-99aa 0a
+	"kind: 20 "question 0a
+	"anchor: 20 "second 20 "one 0a
+	0a
+	"%rec: 20 "Vouch 0a
+	0a
+	"id: 20 "v-1a2b3c4d5e6f7788 0a
+	"target: 20 "h-4c81e02a91f03b12 0a
+	"target_hash: 20 "1220-aabb-ccdd-eeff 0a
+	"voucher: 20 "0a1b2c3d4e5f60717273747576777879 0a
+	"vouched_at: 20 "2026-12-29T10:00:00Z 0a
+	"sig: 20 "ed25519:001122 20 "33445566778899aabbccddeeff0011 0a
+	0a
+	"id: 20 "v-9f8e7d6c5b4a3210 0a
+	"target: 20 "v-1a2b3c4d5e6f7788 0a
+	"target_hash: 20 "1220-dead-beef-0011 0a
+	"voucher: 20 "deadbeef0a1b2c3d4e5f607172737475 0a
+	"vouched_at: 20 "2026-12-29T11:00:00Z 0a
+	"sig: 20 "ed25519:ffeeddcc 20 "bbaa99887766554433221100ffeeddcc 0a
+	00
+
+( the interleaved sidecar: a vouch between two annotations, a vouch
+  of a vouch after the last one — the id prefix is the discriminator )
+@s-int
+	"%rec: 20 "Annotation 0a
+	"work: 20 "urn:ietf:rfc:4838 0a
+	0a
+	"id: 20 "h-4c81e02a91f03b12 0a
+	"anchor: 20 "custody 20 "transfer 0a
+	"kind: 20 "contra 0a
+	0a
+	"id: 20 "v-1a2b3c4d5e6f7788 0a
+	"target: 20 "h-4c81e02a91f03b12 0a
+	"voucher: 20 "0a1b2c3d4e5f60717273747576777879 0a
+	"vouched_at: 20 "2026-12-29T10:00:00Z 0a
+	"sig: 20 "ed25519:001122 0a
+	0a
+	"id: 20 "h-bb22 0a
+	"kind: 20 "gloss 0a
+	"anchor: 20 "second 20 "one 0a
+	0a
+	"id: 20 "v-9f8e7d6c5b4a3210 0a
+	"target: 20 "v-1a2b3c4d5e6f7788 0a
+	"voucher: 20 "deadbeef0a1b2c3d4e5f607172737475 0a
+	"vouched_at: 20 "2026-12-29T11:00:00Z 0a
+	"sig: 20 "ed25519:ffeeddcc 0a
+	00
+
+( the append scan vectors )
+@s-plain "id: 20 "h-4c81e02a91f03b12 0a "kind: 20 "highlight 0a 00
+@s-vset "%rec: 20 "Annotation 0a 0a "id: 20 "h-4c81 0a 0a "%rec: 20 "Vouch 0a 0a "id: 20 "v-1a2b 0a 00
+@s-vno "%rec: 20 "Vouched 0a 00
+@s-aset "%rec: 20 "Annotation 0a 00
+
+( the staged lengths: each vector walks once, 16-bit — str-len's
+  byte counter wraps past 255 )
+@vec-len ( s* -- n* )
+	;tmp/i STA2
+	#0000 ;tmp/j STA2
+	&loop
+		;tmp/i LDA2 LDA #00 EQU ?&done
+		;tmp/i LDA2 INC2 ;tmp/i STA2
+		;tmp/j LDA2 INC2 ;tmp/j STA2
+		!&loop
+	&done
+		;tmp/j LDA2
+	JMP2r

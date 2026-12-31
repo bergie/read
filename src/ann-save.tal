@@ -110,6 +110,23 @@
 		  copy into the zero page )
 		;ann-stage ;ann-w-header JSR2 ADD2 ;ann-w/lo STA2
 	&append
+	( the existing text rides the Vouch record set? When the scan
+	  finds a %rec: Vouch descriptor, the fresh annotation opens its
+	  own set first — the additive %rec: rule of the recfile grammar
+	  (file_formats.md 4.2) — so the appended record never lands
+	  inside the Vouch set, where a strict record-set reader would
+	  misfile it as custody )
+	;ann-w-vouch-scan JSR2 ?&sep
+	!&rec
+	&sep
+		( the separator rides s-header's head: its first 18 bytes are
+		  exactly "%rec: Annotation\n\n" — no second string, the dict
+		  stays lean )
+		;s-header ;ann-w/lo LDA2 #0012 ;mem-cpy JSR2
+		( the cursor rides past the separator: mem-cpy clobbers
+		  tmp/g, so the arithmetic re-parks the cursor cell first )
+		;ann-w/lo LDA2 #0012 ADD2 ;ann-w/lo STA2
+	&rec
 	( the composed record appends at the cursor )
 	;ann-w-stage ;ann-w/lo LDA2 ;ann-w/n LDA2 ;mem-cpy JSR2
 	( the cursor advances past the record, then the write total =
@@ -138,3 +155,28 @@
 ( -- : the selection end extends through the word it touches — the
   word runs to the next separator or the document end. Each compare
   DUPs the byte so the next one still has it; the last compare pops )
+
+( -- f^ : does the existing sidecar text carry a %rec: Vouch
+  descriptor? The scan walks the NUL-terminated stage against the
+  needle — the descriptor's colon-space shape never matches inside
+  a field value, so a raw per-position compare is sound )
+@ann-w-vouch-scan ( -- f^ )
+	;ann-stage ;tmp/a STA2
+	&walk
+		( the scan ends at the write cursor: the read text's end )
+		;tmp/a LDA2 ;ann-w/lo LDA2 LTH2 ?&try
+		!&no
+	&try
+		;tmp/a LDA2 ;s-vouch-desc #000c mem-eq ?&yes
+		;tmp/a LDA2 INC2 ;tmp/a STA2
+		!&walk
+	&yes
+		#01
+		JMP2r
+	&no
+		#00
+	JMP2r
+
+( the vouch descriptor needle: the second record set's opening line,
+  newline included so a longer token never false-matches )
+@s-vouch-desc "%rec: 20 "Vouch 0a 00

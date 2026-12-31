@@ -177,6 +177,13 @@
 		;annots ;ann/c STA2
 		!&clear
 	&count
+		( the v- id prefix marks a vouch record, the recfile grammar's
+		  second record set — annotation parsers skip it, so custody
+		  records never enter the annotation table, never displace an
+		  annotation slot, and never paint as flyleaf notes )
+		;ann/c LDA2 LDA #76 EQU
+		;ann/c LDA2 INC2 LDA #2d EQU
+		AND ?&clear
 		;ann/n LDA #08 LTH ?&room
 		!&clear
 		&room

@@ -1,0 +1,122 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( vouch-test.tal — the vouch compatibility suite: the sidecar parser
+  skips vouch records (the second record set, file_formats.md 4.2)
+  and the append scan keeps a record that lands after the Vouch set
+  in its own record set. The v- skip rule keeps custody records out
+  of the annotation table: they never displace a slot and never paint
+  as flyleaf notes. The vectors ride test/vouch-vec.tal )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|c0 @DateTime &year $2 &month $1 &day $1 &hour $1 &minute $1 &second $1 &dotw $1 &doty $2 &pad $4 &iso $10
+|10 @Console &vector $2 &read $1 &pad $4 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|80 @Controller &vector $2 &button $1 &key $1
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
+
+|0100
+	tap-init
+	( the two-descriptor sidecar: two annotations land, vouches skip )
+	;s-car vec-len ;tmp/i STA2
+	;s-car ;ann-stage ;tmp/i LDA2 ;mem-cpy JSR2
+	;tmp/i LDA2 ;ann/d STA2
+	#00 ;ann/n STA
+	#00 ;ann/hd STA
+	#00 annot-parse
+	;ann/n LDA #02 EQU ;m-count tap-ok
+	( record 0: the first annotation, intact )
+	;annots #0018 ADD2 ;e-anch #0010 mem-eq ;m-anch0 tap-ok
+	;annots #00cd ADD2 LDA #04 EQU ;m-kind0 tap-ok
+	( record 1: a skipped vouch never displaces it into slot 2 )
+	;annots #00d0 ADD2 ;e-id1 #0006 mem-eq ;m-id1 tap-ok
+	;annots #00d0 ADD2 #0018 ADD2 ;e-anch1 #000a mem-eq ;m-anch1 tap-ok
+	( the interleaved sidecar: vouches between annotations skip by
+	  id prefix, the descriptor order never matters )
+	;s-int vec-len ;tmp/i STA2
+	;s-int ;ann-stage ;tmp/i LDA2 ;mem-cpy JSR2
+	;tmp/i LDA2 ;ann/d STA2
+	#00 ;ann/n STA
+	#00 ;ann/hd STA
+	#00 annot-parse
+	;ann/n LDA #02 EQU ;m-int-count tap-ok
+	;annots #00d0 ADD2 ;e-id2 #0006 mem-eq ;m-int-id2 tap-ok
+	( the append scan: plain sidecar text carries no Vouch descriptor )
+	;s-plain vec-len ;tmp/i STA2
+	;s-plain ;ann-stage ;tmp/i LDA2 ;mem-cpy JSR2
+	;ann-stage ;tmp/i LDA2 ADD2 ;ann-w/lo STA2
+	;ann-w-vouch-scan JSR2 #00 EQU ;m-scan-no tap-ok
+	( the scan finds the descriptor line )
+	;s-vset vec-len ;tmp/i STA2
+	;s-vset ;ann-stage ;tmp/i LDA2 ;mem-cpy JSR2
+	;ann-stage ;tmp/i LDA2 ADD2 ;ann-w/lo STA2
+	;ann-w-vouch-scan JSR2 ;m-scan-yes tap-ok
+	( the scan pins the newline: a longer word like Vouched cannot match )
+	;s-vno vec-len ;tmp/i STA2
+	;s-vno ;ann-stage ;tmp/i LDA2 ;mem-cpy JSR2
+	;ann-stage ;tmp/i LDA2 ADD2 ;ann-w/lo STA2
+	;ann-w-vouch-scan JSR2 #00 EQU ;m-scan-nl tap-ok
+	( the scan never matches the Annotation descriptor )
+	;s-aset vec-len ;tmp/i STA2
+	;s-aset ;ann-stage ;tmp/i LDA2 ;mem-cpy JSR2
+	;ann-stage ;tmp/i LDA2 ADD2 ;ann-w/lo STA2
+	;ann-w-vouch-scan JSR2 #00 EQU ;m-scan-ann tap-ok
+	tap-done
+BRK
+
+~test/vouch-vec.tal
+
+( the chain: the modules, the tap harness, then registers and statics )
+~src/inline.tal
+~src/markdown.tal
+~src/work.tal
+~src/doc.tal
+~src/layout.tal
+~src/util.tal
+~src/util-num.tal
+~src/util-hash.tal
+~src/normal.tal
+~src/recfile.tal
+~src/annot.tal
+~src/annotfields.tal
+~src/annsearch.tal
+~src/resolve.tal
+~src/anncapture.tal
+~src/ann-writer.tal
+~src/ann-save.tal
+~src/plumb.tal
+~src/links.tal
+~src/pages.tal
+~src/toc.tal
+~src/toc-scan.tal
+~src/toc-text.tal
+~src/toc-view.tal
+~src/persist.tal
+~src/card.tal
+~src/acts.tal
+~src/paint.tal
+~vendor/regex/regex.tal
+~src/prompt.tal
+( the acts's doc-load reference stubs — the suite never opens documents )
+@doc-load ( -- )
+	JMP2r
+@prompt-open-annotate ( -- )
+	JMP2r
+@prompt-kind-set ( idx^ -- )
+	POP
+@composer-save ( -- )
+	JMP2r
+@idx-open ( -- )
+	JMP2r
+@idx-close ( -- )
+	JMP2r
+@idx-key ( k^ -- )
+	POP
+	JMP2r
+@idx-paint ( -- )
+	JMP2r
+@plf ( -- )
+	JMP2r
+
+~src/lib/font.tal
+~vendor/tap/tap.tal
+~src/vars.tal
